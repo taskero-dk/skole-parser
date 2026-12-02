@@ -1,0 +1,181 @@
+import {
+  addDaysIso,
+  coerceNullString,
+  diffDaysIso,
+  extractDeadlineFromText,
+  extractExplicitDates,
+  parseDanishDate,
+  parseIsoParts,
+  parseLatestUpcomingWeekday,
+  resolveSchoolYearDate,
+} from "./danish-date.ts";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
+
+const BARE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PAST_WEEKDAY_IDIOM_RE = ubRegExp(
+  String.raw`${UB_START}i\s+\p{L}+s${UB_END}`,
+  "gi",
+);
+const WEEKDAY_GLOBAL_RE = wordWrap(
+  [
+    "mandag",
+    "tirsdag",
+    "onsdag",
+    "torsdag",
+    "fredag",
+    "lørdag",
+    "lordag",
+    "søndag",
+    "sondag",
+  ],
+  "gi",
+);
+const NEXT_WORD_RE = wordWrap(["næste"]);
+const TODAY_WORD_RE = wordWrap(["i\\s+dag", "dagens"]);
+const MULTI_DATE_SUBJECT_SKIP_RE = wordWrap([
+  "årshjul\\w*",
+  "årsplan\\w*",
+  "månedsplan\\w*",
+  "ugeplan\\w*",
+  "ugebrev\\w*",
+  "nyhedsbrev\\w*",
+]);
+
+/** Extracts a single unambiguous non-deadline explicit event date from `subjectHint`. */
+export function extractSingleSubjectEventDate(
+  subjectHint: string | undefined,
+  anchorTodayIso: string,
+): string | null {
+  const cleaned = coerceNullString(subjectHint);
+  if (!cleaned || MULTI_DATE_SUBJECT_SKIP_RE.test(cleaned)) return null;
+  const explicit = extractExplicitDates(cleaned, anchorTodayIso);
+  if (explicit.length === 0) return null;
+  const dl = extractDeadlineFromText(cleaned, anchorTodayIso);
+  const eventDates = dl ? explicit.filter((d) => d !== dl) : explicit;
+  return eventDates.length === 1 ? (eventDates[0] ?? null) : null;
+}
+
+/** Snaps an LLM-hallucinated future year (>270d ahead without year in source) to the active school year. */
+export function snapHallucinatedYear(
+  iso: string | null,
+  contextText: string,
+  todayIso: string,
+): string | null {
+  if (!iso) return null;
+  const parts = parseIsoParts(iso);
+  if (!parts) return iso;
+  try {
+    if (
+      diffDaysIso(iso, todayIso) > 270 &&
+      !contextText.includes(String(parts.year))
+    ) {
+      return resolveSchoolYearDate(parts.month, parts.day, todayIso) ?? iso;
+    }
+  } catch {
+    return iso;
+  }
+  return iso;
+}
+
+function getIsoUtcDow(iso: string): number | null {
+  const p = parseIsoParts(iso);
+  if (!p) return null;
+  return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+}
+
+export function groundDate(
+  emittedDate: string | null | undefined,
+  dateText: string | null | undefined,
+  itemContextText: string,
+  todayIso: string,
+  weekStartIso?: string,
+): string | null {
+  const cleanedDateText = coerceNullString(dateText);
+  const usableDateText =
+    cleanedDateText &&
+    BARE_ISO_RE.test(cleanedDateText) &&
+    !itemContextText.includes(cleanedDateText)
+      ? null
+      : cleanedDateText;
+
+  if (usableDateText) {
+    const explicitFromDateText = extractExplicitDates(usableDateText, todayIso);
+    if (explicitFromDateText[0]) return explicitFromDateText[0];
+  }
+
+  const snapCtx = [usableDateText, itemContextText].filter(Boolean).join(" ");
+  const emittedIso = snapHallucinatedYear(
+    parseDanishDate(emittedDate, todayIso, weekStartIso),
+    snapCtx,
+    todayIso,
+  );
+  const contextExplicit = extractExplicitDates(itemContextText, todayIso);
+  if (contextExplicit.length === 1 && contextExplicit[0]) {
+    if (!emittedIso || emittedIso !== contextExplicit[0]) {
+      return contextExplicit[0];
+    }
+  }
+
+  if (emittedIso) {
+    let mentionedDows = new Set<number>();
+    if (contextExplicit.length === 0) {
+      const strippedCtx = snapCtx.replace(PAST_WEEKDAY_IDIOM_RE, " ");
+      const weekdayMentions = [...strippedCtx.matchAll(WEEKDAY_GLOBAL_RE)];
+      if (weekdayMentions.length > 0) {
+        mentionedDows = new Set<number>();
+        for (const m of weekdayMentions) {
+          if (!m[0]) continue;
+          const resolved = parseDanishDate(m[0], todayIso, weekStartIso);
+          const dow = resolved ? getIsoUtcDow(resolved) : null;
+          if (dow !== null) mentionedDows.add(dow);
+        }
+        const emittedDow = getIsoUtcDow(emittedIso);
+        const pastWeekOverflow = Boolean(
+          weekStartIso &&
+            weekStartIso < todayIso &&
+            !NEXT_WORD_RE.test(snapCtx) &&
+            emittedIso > addDaysIso(weekStartIso, 6),
+        );
+        if (
+          mentionedDows.size > 0 &&
+          ((emittedDow !== null && !mentionedDows.has(emittedDow)) ||
+            pastWeekOverflow)
+        ) {
+          const override =
+            (usableDateText
+              ? parseDanishDate(usableDateText, todayIso, weekStartIso)
+              : null) ??
+            parseLatestUpcomingWeekday(
+              itemContextText,
+              todayIso,
+              weekStartIso,
+              undefined,
+            );
+          if (override) return override;
+        }
+      }
+    }
+
+    if (
+      emittedIso === todayIso &&
+      mentionedDows.size === 0 &&
+      !TODAY_WORD_RE.test(itemContextText)
+    ) {
+      const rfToday =
+        weekStartIso && weekStartIso < todayIso ? undefined : todayIso;
+      const ctxDate =
+        (usableDateText
+          ? parseDanishDate(usableDateText, todayIso, weekStartIso)
+          : null) ??
+        parseLatestUpcomingWeekday(
+          itemContextText,
+          todayIso,
+          weekStartIso,
+          rfToday,
+        );
+      if (ctxDate && ctxDate !== todayIso) return ctxDate;
+    }
+    return emittedIso;
+  }
+  return parseDanishDate(usableDateText, todayIso, weekStartIso);
+}

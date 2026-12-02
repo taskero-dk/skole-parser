@@ -1,0 +1,239 @@
+import { addDaysIso, coerceNullString, diffDaysIso, parseIsoParts, resolveSchoolYearDate, } from "./iso-date.js";
+import { UB_END, UB_START, ubRegExp, ubWrap, wordWrap, } from "./unicode-boundary.js";
+export { addDaysIso, coerceNullString, diffDaysIso, parseIsoParts, resolveSchoolYearDate, };
+const DANISH_MONTHS = {
+    jan: 1,
+    januar: 1,
+    feb: 2,
+    februar: 2,
+    mar: 3,
+    marts: 3,
+    apr: 4,
+    april: 4,
+    maj: 5,
+    jun: 6,
+    juni: 6,
+    jul: 7,
+    juli: 7,
+    aug: 8,
+    august: 8,
+    sep: 9,
+    sept: 9,
+    september: 9,
+    okt: 10,
+    oktober: 10,
+    nov: 11,
+    november: 11,
+    dec: 12,
+    december: 12,
+};
+const WEEKDAY_OFFSETS = {
+    mandag: 0,
+    tirsdag: 1,
+    onsdag: 2,
+    torsdag: 3,
+    fredag: 4,
+    lørdag: 5,
+    lordag: 5,
+    søndag: 6,
+    sondag: 6,
+};
+const SLASH_UNIT_AFTER_RE = ubRegExp(String.raw `^(?:[.\s-]*(?:l|liter|dl|cl|ml|kg|g|tsk|spsk|stk|km\/t)${UB_END}|[.\s-]+(?:time(?:rs|r)?|t|klasse(?:r|n|trin)?)${UB_END}|(?:\.\s*|\s+|-)kl(?:\.(?!\s*\d)|${UB_END}(?!\.?\s*\d)))`, "i");
+const DOT_PREFIX_BEFORE_RE = ubRegExp(String.raw `${UB_START}(?:kapitel|kap|afsnit|opgave|opg|side|s|kl|nr|pkt|fig|figur)\.?[\s]*$`, "i");
+const STRIP_KL_CLOCK_RE = ubRegExp(String.raw `(?:${UB_START}kl\.?\s*|${UB_START}fra\s+)\d{1,2}[.:]\d{2}(?:\s*[-–]\s*\d{1,2}[.:]\d{2})?`, "gi");
+const STRIP_RANGE_CLOCK_RE = ubRegExp(ubWrap(String.raw `\d{1,2}[.:]\d{2}\s*[-–]\s*\d{1,2}[.:]\d{2}`), "g");
+const STRIP_COLON_CLOCK_RE = ubRegExp(ubWrap(String.raw `\d{1,2}:\d{2}`), "g");
+const ISO_DATE_MATCH_RE = ubRegExp(String.raw `${UB_START}(\d{4}-\d{2}-\d{2})${UB_END}`, "g");
+const MONTH_DATE_MATCH_RE = ubRegExp(String.raw `(?:d\.\s*)?(\d{1,2})\.?\s+(januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec)\.?(?:\s+(\d{4}))?(?=$|[^\p{L}\d_])`, "gi");
+const DOT_DATE_MATCH_RE = ubRegExp(String.raw `(?:^|[^\d])(${UB_START}[Dd]\.\s*)?(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\.?(?=$|[^\d:])`, "g");
+const TODAY_WORD_RE = wordWrap("i\\s+dag|dagens", "");
+const TOMORROW_WORD_RE = wordWrap("i\\s+morgen", "");
+const WEEKDAY_WORD_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag");
+const NEXT_WORD_RE = wordWrap("næste");
+const PAST_WEEKDAY_IDIOM_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "i");
+const PAST_WEEKDAY_IDIOM_GLOBAL_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "gi");
+const FORWARD_WEEKDAY_CUE_RE = wordWrap("(?:på|inden|senest|til)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)");
+const MULTI_WEEKDAY_RE = wordWrap("(?:(?:på|inden|senest|til|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
+const DEADLINE_ABBR_MASK_RE = ubRegExp(String.raw `${UB_START}(su|d|kl|nr)\.`, "gi");
+const DEADLINE_TRIGGER_RE = ubRegExp(String.raw `(?:${UB_START}(?:senest|inden|sidste\s+frist|deadline)${UB_END}|${UB_START}su(?=\s|\uE000|$))[^.!?\n]{0,75}`, "gi");
+/** Returns true when text immediately following a `N/M` slash token indicates a fraction, grade, or speed unit rather than a date. */
+export function isNonDateSlashUnitAfter(after) {
+    return SLASH_UNIT_AFTER_RE.test(after);
+}
+/** Returns true when text immediately preceding a `N.M` dot token indicates a chapter, section, task, page, or clock marker. */
+export function isNonDateDotPrefixBefore(before) {
+    return DOT_PREFIX_BEFORE_RE.test(before);
+}
+function stripClockTimes(text) {
+    return text
+        .replace(STRIP_KL_CLOCK_RE, " ")
+        .replace(STRIP_RANGE_CLOCK_RE, " ")
+        .replace(STRIP_COLON_CLOCK_RE, " ");
+}
+function collectExplicitMatches(text, todayIso) {
+    const cleaned = stripClockTimes(text);
+    const found = [];
+    for (const m of cleaned.matchAll(ISO_DATE_MATCH_RE)) {
+        if (m[1] && parseIsoParts(m[1])) {
+            found.push({ index: m.index ?? 0, iso: m[1] });
+        }
+    }
+    const slashRe = /(?:^|[^\d])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4})|-(\d{2}|\d{4})(?![/.]\d))?(?=$|[^\d])/g;
+    for (const m of cleaned.matchAll(slashRe)) {
+        if (!m[1] || !m[2])
+            continue;
+        const idx = m.index ?? 0;
+        const after = cleaned.slice(idx + m[0].length);
+        const dashYear = m[4] && (m[4].length === 4 || Number(m[4]) >= 20)
+            ? Number(m[4])
+            : undefined;
+        const year = m[3] ? Number(m[3]) : dashYear;
+        if (!m[3] && dashYear === undefined && isNonDateSlashUnitAfter(after)) {
+            continue;
+        }
+        const iso = resolveSchoolYearDate(Number(m[2]), Number(m[1]), todayIso, year);
+        if (iso)
+            found.push({ index: idx, iso });
+    }
+    for (const m of cleaned.matchAll(MONTH_DATE_MATCH_RE)) {
+        if (!m[1] || !m[2])
+            continue;
+        const month = DANISH_MONTHS[m[2].toLowerCase()];
+        if (!month)
+            continue;
+        const year = m[3] ? Number(m[3]) : undefined;
+        const iso = resolveSchoolYearDate(month, Number(m[1]), todayIso, year);
+        if (iso)
+            found.push({ index: m.index ?? 0, iso });
+    }
+    for (const m of cleaned.matchAll(DOT_DATE_MATCH_RE)) {
+        if (!m[2] || !m[3])
+            continue;
+        const hasPrefixOrYear = Boolean(m[1]) || Boolean(m[4]);
+        const idx = m.index ?? 0;
+        const tokenStart = idx + (!m[1] && /^\D/.test(m[0]) ? 1 : 0);
+        const before = cleaned.slice(Math.max(0, tokenStart - 20), tokenStart);
+        const after = cleaned.slice(idx + m[0].length);
+        if (/^\.\d/.test(after))
+            continue;
+        if (!hasPrefixOrYear && isNonDateDotPrefixBefore(before))
+            continue;
+        const year = m[4] ? Number(m[4]) : undefined;
+        const iso = resolveSchoolYearDate(Number(m[3]), Number(m[2]), todayIso, year);
+        if (iso)
+            found.push({ index: idx, iso });
+    }
+    found.sort((a, b) => a.index - b.index);
+    return found;
+}
+export function extractExplicitDates(text, todayIso) {
+    const seen = new Set();
+    const ordered = [];
+    for (const match of collectExplicitMatches(text, todayIso)) {
+        if (!seen.has(match.iso)) {
+            seen.add(match.iso);
+            ordered.push(match.iso);
+        }
+    }
+    return ordered;
+}
+export function parseDanishDate(raw, todayIso, weekStartIso, options) {
+    const text = coerceNullString(raw);
+    if (!text)
+        return null;
+    const explicit = collectExplicitMatches(text, todayIso);
+    if (explicit[0])
+        return explicit[0].iso;
+    const lower = text.toLowerCase();
+    if (TODAY_WORD_RE.test(lower))
+        return todayIso;
+    const weekdayMatch = WEEKDAY_WORD_RE.exec(lower);
+    if (!weekdayMatch && TOMORROW_WORD_RE.test(lower)) {
+        return addDaysIso(todayIso, 1);
+    }
+    if (weekdayMatch?.[0]) {
+        const targetDow = WEEKDAY_OFFSETS[weekdayMatch[0].toLowerCase()];
+        if (targetDow === undefined)
+            return null;
+        const today = parseIsoParts(todayIso);
+        if (!today)
+            return null;
+        const utcDow = new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay();
+        const mondayIso = weekStartIso ?? addDaysIso(todayIso, -((utcDow + 6) % 7));
+        const isNextWeek = NEXT_WORD_RE.test(lower);
+        let resolved = addDaysIso(mondayIso, targetDow + (isNextWeek ? 7 : 0));
+        if (!isNextWeek && !PAST_WEEKDAY_IDIOM_RE.test(lower)) {
+            const forwardToday = options?.rollForwardToday ??
+                (options?.allowRollForward ? todayIso : undefined);
+            const isPastWeekScoped = Boolean(weekStartIso &&
+                (weekStartIso < todayIso ||
+                    (forwardToday && weekStartIso < forwardToday)));
+            if (!isPastWeekScoped &&
+                forwardToday &&
+                (options?.allowRollForward || FORWARD_WEEKDAY_CUE_RE.test(lower)) &&
+                resolved < forwardToday) {
+                resolved = addDaysIso(resolved, 7);
+            }
+        }
+        return resolved;
+    }
+    return null;
+}
+/**
+ * Resolves multi-weekday Danish sentences (e.g. "byttet rundt tirsdag og torsdag,
+ * husk biblioteksbøger torsdag") to the upcoming weekday when `rollForwardToday` applies.
+ */
+export function parseLatestUpcomingWeekday(text, anchorToday, anchorWeekStart, rollForwardToday) {
+    const cleaned = text.replace(PAST_WEEKDAY_IDIOM_GLOBAL_RE, " ");
+    const matches = [...cleaned.matchAll(MULTI_WEEKDAY_RE)];
+    if (matches.length <= 1) {
+        return parseDanishDate(cleaned, anchorToday, anchorWeekStart, {
+            rollForwardToday,
+        });
+    }
+    const candidates = [];
+    for (const m of matches) {
+        if (!m[0])
+            continue;
+        const iso = parseDanishDate(m[0], anchorToday, anchorWeekStart, {
+            rollForwardToday,
+        });
+        if (iso)
+            candidates.push(iso);
+    }
+    if (candidates.length === 0)
+        return null;
+    if (rollForwardToday) {
+        const upcoming = candidates.filter((d) => d >= rollForwardToday);
+        if (upcoming.length > 0)
+            return upcoming[upcoming.length - 1] ?? null;
+    }
+    return candidates[candidates.length - 1] ?? null;
+}
+export { groundDate, snapHallucinatedYear } from "./date-grounding.js";
+export function extractDeadlineFromText(text, todayIso, weekStartIso, options) {
+    const placeholder = "\uE000";
+    const masked = text
+        .replace(DEADLINE_ABBR_MASK_RE, `$1${placeholder}`)
+        .replace(/(?<=\d)\.(?=\d)/g, placeholder)
+        .replace(/(?<=\d)\.(?=\s|$)/g, placeholder);
+    const isPastWeekScoped = Boolean(weekStartIso && weekStartIso < todayIso);
+    const rfToday = isPastWeekScoped
+        ? undefined
+        : options && "rollForwardToday" in options
+            ? options.rollForwardToday
+            : todayIso;
+    const parseOpts = {
+        allowRollForward: isPastWeekScoped
+            ? false
+            : (options?.allowRollForward ?? false),
+        ...(rfToday ? { rollForwardToday: rfToday } : {}),
+    };
+    for (const m of masked.matchAll(DEADLINE_TRIGGER_RE)) {
+        const restored = m[0].replaceAll(placeholder, ".");
+        const parsed = parseDanishDate(restored, todayIso, weekStartIso, parseOpts);
+        if (parsed)
+            return parsed;
+    }
+    return null;
+}

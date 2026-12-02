@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Verify prebuilt dist/ zero-dep runtime import
+        run: >
+          node -e 'import("./dist/index.js").then((m) => {
+          const out = m.extractHeuristicActions("Emil: Juleklip fredag 27/11 kl. 14:00.", { today: "2026-11-26", child: "Emil", source: "prose" });
+          if (!Array.isArray(out) || out.length === 0) process.exit(1);
+          })'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npm run typecheck
+      # vitest 5.1.2 declares engines.node ^22.12.0 || ^24.0.0 || >=26.0.0
+      - name: Run Vitest suite (Node 22+)
+        if: matrix.node-version == 22
+        run: npm test
+      - name: Run benchmark suite (when present)
+        run: |
+          if [ -d bench ]; then
+            npm run bench
+          fi

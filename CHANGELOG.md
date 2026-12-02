@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to `skole-parser` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-11-28
+
+### Added
+- Split package exports into `skole-parser/core` (pure Danish parsing, OCR cleanup, dates, LLM contracts, `.ics`) and `skole-parser/aula` (optional Aula/family companions), preserving the `.` root barrel.
+- Added `src/ocr-clean.ts` (`normalizeOcrText` and `HeuristicOptions.normalizeOcr`) for hyphenation repair, pipe/bullet cleanup, and date/time `O`/`l` OCR digit recovery.
+- Added `bench/` 60-case anonymized multi-platform synthetic evaluation suite (`npm run bench`) and `test/public-benchmark.test.ts`.
+- Added `test/core-aula-ocr-compat.test.ts` enforcing subpath isolation, custom state/rule hooks, OCR normalization, and zero-network/zero-Node-builtin portability in `src/*.ts`.
+- Added prebuilt `dist/` ES2022 `.js` + `.d.ts` artifacts (`Node >= 18`, React Native / Hermes, browsers), `README.md` (English), `README.da.md` (Danish), `CONTRIBUTING.md`, and `CHANGELOG.md`.
+
+### Changed
+- Made `shouldFlipToTomorrow` accept custom `checkedOutStates` and `noisyPresenceStates`, and made `deriveTimetableGearFallbacks` accept custom `gearRules?: GearRule[]`.
+- Switched standalone package metadata to `engines.node >= 18`, `sideEffects: false`, `publishConfig` (`access: "public"`, `provenance: true`), and SHA-256 verified release tarballs.
+
+## [0.1.6] - 2026-11-28
+
+### Added
+- Added `ActionCompletionKind` (`"pakket" | "udfoert" | "set"`) and `resolveActionCompletionKind` in `skema-rules.ts`, expanding physical packing cues while preserving `classifyAudienceStream` compatibility.
+
+## [0.1.5] - 2026-11-28
+
+### Added
+- Added `calendar-noise.ts` (lookahead horizon cap and `"mere info følger"` save-the-date filtering) and `dedupe-helpers.ts` (undated reminder folding and concise body quote preference).
+- Added `isBioExcursionText` for cinema excursions (`Biograf` / `Bio` blocks) without false positives on `Biologi`.
+- Suppressed optional reassurance noise in `noise-filters.ts`.
+
+## [0.1.4] - 2026-11-27
+
+### Fixed
+- Suppressed conditional reassurance phrases while preserving actionable conditional parent/packing instructions.
+
+## [0.1.3] - 2026-11-27
+
+### Added
+- Added `skema-rules.ts` and `ugeplan-signals.ts` for theme-week detection, PE vs. movement-class guards, day-off/excursion suppression, and same-date priority sorting.
+- Suppressed past-tense classroom recaps and bare photo-OCR headers; classified negated packing as `aendring`.
+
+## [0.1.2] - 2026-11-27
+
+### Added
+- Anchored week-scoped weekday deadlines (`weekStartIso`), added compact single-line GGUF prompt (`buildCompactExtractionPrompt`), and filtered canteen/menu header noise.
+
+## [0.1.1] - 2026-11-27
+
+### Added
+- Added `date-grounding.ts` for explicit Danish date grounding and LLM year snapping, cross-school generalization tests, timetable gear fallbacks, and initial MIT governance docs.
+
+## [0.1.0] - 2026-11-26
+
+### Added
+- Initial zero-dependency 3-layer deterministic Danish school and parent-message parser (`pre-layer`, `prompts`, `llm-json`, `post-layer`, `danish-date`, `dedupe`, `ics`, `daily-driver`, `heuristic-extractor`, `noise-filters`, `segment-helpers`).
