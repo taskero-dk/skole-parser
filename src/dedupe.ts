@@ -11,7 +11,37 @@ import {
   richnessScore,
   splitChildTokens,
 } from "./dedupe-helpers.ts";
+import {
+  analyzeFollowupDelta,
+  type DedupeActionsOptions,
+  isDisruptiveChangeAction,
+  isFollowupReminderAction,
+  reconcileFollowupReminders,
+} from "./followup-reconcile.ts";
+import {
+  isPaymentCorrectionPair,
+  mergePaymentCorrectionPair,
+  reconcileThreadActions,
+} from "./payment-correction.ts";
 import type { ExtractedAction } from "./types.ts";
+import { wordWrap } from "./unicode-boundary.ts";
+
+export type { DedupeActionsOptions };
+
+const UNRELATED_BDAY_RSVP_TOPIC_RE = wordWrap([
+  "skole-?hjem",
+  "ferie-?registrering",
+  "månedsopgave\\w*",
+  "klassekasse\\w*",
+  "lejrskole\\w*",
+  "vinterfest\\w*",
+  "forældremøde\\w*",
+  "skolefest\\w*",
+  "julefrokost\\w*",
+  "julehygge\\w*",
+  "rundstykker",
+  "morgenmad",
+]);
 
 export function buildSmsRsvpHref(
   phone: string | null,
@@ -32,12 +62,19 @@ export function mergePhotoEventAndRsvp(
   const rsvpIdx = items.findIndex(
     (a) =>
       a.type === "svarfrist" &&
-      a.deadline !== null &&
+      (a.deadline !== null || a.rsvpPhone !== null) &&
       (a.date === null || a.date === a.deadline),
   );
-  const primaryIdx = items.findIndex(
-    (a) => a.date !== null && a.deadline === null && a.type !== "betaling",
+  const bdayPrimaryIdx = items.findIndex(
+    (a) => a.type === "foedselsdag" && a.date !== null && a.deadline === null,
   );
+  const primaryIdx =
+    bdayPrimaryIdx >= 0
+      ? bdayPrimaryIdx
+      : items.findIndex(
+          (a) =>
+            a.date !== null && a.deadline === null && a.type !== "betaling",
+        );
   if (rsvpIdx < 0 || primaryIdx < 0 || rsvpIdx === primaryIdx) return items;
 
   const rsvp = items[rsvpIdx];
@@ -47,7 +84,7 @@ export function mergePhotoEventAndRsvp(
   const mergedPhone = primary.rsvpPhone ?? rsvp.rsvpPhone;
   const merged: ExtractedAction = {
     ...primary,
-    deadline: rsvp.deadline,
+    deadline: primary.deadline ?? rsvp.deadline,
     rsvpPhone: mergedPhone,
     url: primary.url ?? rsvp.url,
     smsRsvpHref: buildSmsRsvpHref(mergedPhone, primary.title, primary.date),
@@ -56,6 +93,50 @@ export function mergePhotoEventAndRsvp(
   return items
     .map((item, idx) => (idx === primaryIdx ? merged : item))
     .filter((_, idx) => idx !== rsvpIdx);
+}
+
+/** Merges same-document birthday invitation and standalone SMS/SU RSVP deadline onto a single `foedselsdag` action. */
+export function mergeSameDocBirthdayAndRsvp(
+  items: ExtractedAction[],
+): ExtractedAction[] {
+  let out = [...items];
+  for (let pass = 0; pass < items.length; pass += 1) {
+    const rsvpIdx = out.findIndex(
+      (a) =>
+        a.type === "svarfrist" &&
+        (a.deadline !== null || a.rsvpPhone !== null) &&
+        (a.date === null || a.date === a.deadline) &&
+        !UNRELATED_BDAY_RSVP_TOPIC_RE.test(`${a.title} ${a.quote}`),
+    );
+    if (rsvpIdx < 0) break;
+    const rsvp = out[rsvpIdx];
+    if (!rsvp) break;
+    const matchingBdayIndices = out
+      .map((a, idx) => ({ a, idx }))
+      .filter(
+        ({ a, idx }) =>
+          idx !== rsvpIdx &&
+          a.type === "foedselsdag" &&
+          datedCoversUndatedChild(a.child, rsvp.child) &&
+          !(a.date && rsvp.deadline && rsvp.deadline > a.date),
+      );
+    if (matchingBdayIndices.length !== 1) break;
+    const target = matchingBdayIndices[0];
+    if (!target) break;
+    const mergedPhone = target.a.rsvpPhone ?? rsvp.rsvpPhone;
+    const mergedDeadline = target.a.deadline ?? rsvp.deadline;
+    const merged: ExtractedAction = {
+      ...target.a,
+      deadline: mergedDeadline,
+      rsvpPhone: mergedPhone,
+      url: target.a.url ?? rsvp.url,
+      smsRsvpHref: buildSmsRsvpHref(mergedPhone, target.a.title, target.a.date),
+    };
+    out = out
+      .map((item, idx) => (idx === target.idx ? merged : item))
+      .filter((_, idx) => idx !== rsvpIdx);
+  }
+  return out;
 }
 
 function mergeDuplicatePair(
@@ -133,6 +214,12 @@ function isDuplicateMatch(
   existing: ExtractedAction,
   item: ExtractedAction,
 ): boolean {
+  if (
+    existing.type !== item.type &&
+    (isDisruptiveChangeAction(existing) || isDisruptiveChangeAction(item))
+  ) {
+    return false;
+  }
   const existingUndated = isUndatedAction(existing);
   const itemUndated = isUndatedAction(item);
   const existingGenericInvite = isGenericUndatedInviteAction(existing);
@@ -166,12 +253,39 @@ function isDuplicateMatch(
     isWeekendSlipPair(existing, item) ||
     (existingUndated && itemUndated && existing.type === item.type);
   if (!sameDay) return false;
-  return actionsMatchTopic(existing, item);
+  if (!actionsMatchTopic(existing, item)) return false;
+  const [winner, loser] =
+    richnessScore(existing) >= richnessScore(item)
+      ? [existing, item]
+      : [item, existing];
+  if (
+    (isFollowupReminderAction(loser) ||
+      (winner.source === "photo" && loser.source !== "photo")) &&
+    analyzeFollowupDelta(loser, winner).hasSubstantiveNewInfo
+  ) {
+    return false;
+  }
+  return true;
 }
 
-export function dedupeActions(items: ExtractedAction[]): ExtractedAction[] {
+export function dedupeActions(
+  items: ExtractedAction[],
+  todayIso?: string,
+  options?: DedupeActionsOptions,
+): ExtractedAction[] {
   const out: ExtractedAction[] = [];
   for (const item of items) {
+    const corrIdx = out.findIndex((existing) =>
+      isPaymentCorrectionPair(existing, item),
+    );
+    if (corrIdx >= 0 && out[corrIdx]) {
+      out[corrIdx] = mergePaymentCorrectionPair(
+        out[corrIdx],
+        item,
+        buildSmsRsvpHref,
+      );
+      continue;
+    }
     const matchIdx = out.findIndex((existing) =>
       isDuplicateMatch(existing, item),
     );
@@ -199,7 +313,7 @@ export function dedupeActions(items: ExtractedAction[]): ExtractedAction[] {
     return !coveredByAllSiblings;
   });
 
-  return withoutRedundantMulti.filter((item) => {
+  const filtered = withoutRedundantMulti.filter((item) => {
     if (isUndatedAction(item)) return true;
     const tokens = splitChildTokens(item.child);
     if (tokens.length !== 1 || !tokens[0]) return true;
@@ -214,6 +328,13 @@ export function dedupeActions(items: ExtractedAction[]): ExtractedAction[] {
       );
     });
   });
+
+  const afterFollowups = reconcileFollowupReminders(
+    filtered,
+    buildSmsRsvpHref,
+    options,
+  );
+  return reconcileThreadActions(afterFollowups, todayIso);
 }
 
 export function buildTomorrowSummary(

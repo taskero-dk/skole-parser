@@ -12,6 +12,11 @@ import {
 import { stemDanishWord } from "./dedupe-helpers.ts";
 import { splitSentencesPreservingDanish } from "./flyer-helpers.ts";
 import {
+  isCanteenMenuPriceNoise,
+  isInstitutionalBudgetOrGovernanceNoise,
+} from "./governance-and-ocr-guards.ts";
+import { stripAulaCommentHeaders } from "./heuristic-segment-flow.ts";
+import {
   isProceedsToClassFundOnly,
   stripGiftBudgetCaps,
 } from "./noise-recap-guards.ts";
@@ -30,7 +35,7 @@ const STOPWORDS = new Set(
   ),
 );
 const DIRECT_PAYMENT_CUE_RE = ubRegExp(
-  String.raw`${UB_START}(?:(?:ind|egen|tilbage)?betal\p{L}*|mobilepay|(?:box|boks)\s*[:#-]?\s*\d{4}[a-z]{0,3}|kr\.?|kroner|kontingent\p{L}*|udgift\p{L}*|opkræv\p{L}*|beløb\p{L}*|billet\p{L}*|pris\p{L}*|dkk)${UB_END}|\d\s*(?:,-|kr\.?|dkk)${UB_END}`,
+  String.raw`${UB_START}(?:(?:ind|egen|tilbage)?betal\p{L}*|mobilepay|(?:box|boks)\s*(?:[:#-]\s*|(?:(?:er|bliver|blevet|hedder)(?:\s+(?:ændret|rettet|opdateret|flyttet)\s+til)?|(?:ændret|rettet|opdateret|flyttet)\s+til)\s+)?\d{4}[a-z]{0,3}|kr\.?|kroner|kontingent\p{L}*|udgift\p{L}*|opkræv\p{L}*|beløb\p{L}*|billet\p{L}*|pris\p{L}*|dkk)${UB_END}|\d\s*(?:,-|kr\.?|dkk)${UB_END}`,
   "i",
 );
 const KLASSEKASSE_SOURCE_RE = ubRegExp(
@@ -123,6 +128,12 @@ function pickBestSentence(
 
 /** Returns true when `sourceText` contains any actionable payment or price cue (excluding proceeds-only klassekasse). */
 export function hasPaymentCueInSource(sourceText: string): boolean {
+  if (
+    isInstitutionalBudgetOrGovernanceNoise(sourceText) ||
+    isCanteenMenuPriceNoise(sourceText)
+  ) {
+    return false;
+  }
   if (DIRECT_PAYMENT_CUE_RE.test(stripGiftBudgetCaps(sourceText))) return true;
   return (
     KLASSEKASSE_SOURCE_RE.test(sourceText) &&
@@ -137,6 +148,12 @@ export function groundExtractedActionWithSource(
   todayIso: string,
 ): ExtractedAction | null {
   if (isPromptSchemaEcho(action.title)) return null;
+  if (
+    isInstitutionalBudgetOrGovernanceNoise(`${action.title} ${action.quote}`) ||
+    isInstitutionalBudgetOrGovernanceNoise(sourceText)
+  ) {
+    return null;
+  }
   let {
     deadline,
     timePlace,
@@ -171,11 +188,12 @@ export function groundExtractedActionWithSource(
     smsRsvpHref = null;
   }
 
-  const srcExp = extractExplicitDates(sourceText, todayIso);
+  const srcForDates = stripAulaCommentHeaders(sourceText);
+  const srcExp = extractExplicitDates(srcForDates, todayIso);
   const hasExplicitTodayInSource =
-    sourceText.includes(todayIso) ||
+    srcForDates.includes(todayIso) ||
     srcExp.includes(todayIso) ||
-    REL_TODAY_RE.test(sourceText);
+    REL_TODAY_RE.test(srcForDates);
   if (
     deadline === todayIso &&
     !DEADLINE_CUE_IN_SOURCE_RE.test(sourceText) &&
@@ -191,8 +209,8 @@ export function groundExtractedActionWithSource(
     (k) => srcKeys.has(k),
   );
   const hasDate =
-    dateInSource(action.date, sourceText, srcExp, todayIso) ||
-    dateInSource(deadline, sourceText, srcExp, todayIso);
+    dateInSource(action.date, srcForDates, srcExp, todayIso) ||
+    dateInSource(deadline, srcForDates, srcExp, todayIso);
   if (!hasContent && !hasDate) return null;
   if (!hasDate && titleKeys.size > 0 && !hasTitleOverlap) return null;
 

@@ -1,8 +1,18 @@
+import {
+  EXTRA_EXCURSION_CUE_SOURCE,
+  KOMMENTER_DEADLINE_SOURCE,
+  OUTAGE_CHANGE_CUE_SOURCE,
+} from "./action-cues.ts";
 import { coerceNullString } from "./danish-date.ts";
 import {
   extractSubjectSwapPackingItem,
   isNegatedPackingText,
+  stripQuotedTitles,
 } from "./excursion-guards.ts";
+import {
+  isCanteenMenuPriceNoise,
+  isInstitutionalBudgetOrGovernanceNoise,
+} from "./governance-and-ocr-guards.ts";
 import {
   isProceedsToClassFundOnly,
   stripGiftBudgetCaps,
@@ -39,24 +49,50 @@ const CANCEL_OR_REFUND_RE = wordWrap(
 );
 const SVARFRIST_LEAD_RE = ubRegExp(String.raw`^\s*svarfrist${UB_END}`, "i");
 const DIRECT_PAYMENT_TYPE_RE = ubRegExp(
-  String.raw`mobilepay|(?:box|boks)\s*[:#-]?\s*\d{4}[a-z]{0,3}|${UB_START}\d+\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])|indbetal|betaling|betales`,
+  String.raw`mobilepay|(?:box|boks)\s*(?:[:#-]\s*|(?:er|hedder)\s+)?\d{4}[a-z]{0,3}|(?<![\p{L}\d]|\d\.)\d{1,5}\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])|indbetal|betales`,
   "i",
 );
+const BETALING_WORD_RE = wordWrap("betaling");
 const KLASSEKASSE_TYPE_RE = /klassekasse/i;
 const HARD_CHANGE_RE = ubRegExp(
-  String.raw`aflyst|aflysning|${UB_START}udgår${UB_END}|ingen\s+(?:idræt|svømning|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*)|lukket|erstatningsfri\w*|skemaændring`,
+  String.raw`aflyst|aflysning|${UB_START}udgår${UB_END}|ingen\s+(?:idræt|svømning|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*)|lukket|erstatningsfri\w*|skemaændring|(?<!${UB_START}(?:ingen|uden)\s+)(?<!${UB_START}uden\s+særlige\s+)${UB_START}(?:bemærk\s+)?ændring(?:er)?(?=\s*:|\s+(?:i|af|til|på)${UB_END})|${UB_START}slå(?:et|s)\s+sammen${UB_END}|${UB_START}mødetid\w*\s+(?:er\s+)?(?:ændret|flyttet)${UB_END}|${OUTAGE_CHANGE_CUE_SOURCE}`,
+  "i",
+);
+const LUKKET_TOKEN_RE = ubRegExp(`${UB_START}lukket${UB_END}`, "gi");
+const SAME_SENT = String.raw`(?:[^.!?\n]|\.(?!\s+[A-ZÆØÅ]|$))`;
+const EXPLICIT_RSVP_DEADLINE_RE = ubRegExp(
+  [
+    String.raw`${UB_START}tilmelding\w*${UB_END}${SAME_SENT}{0,80}${UB_START}(?:senest|inden)${UB_END}`,
+    String.raw`${UB_START}(?:senest|inden)${UB_END}${SAME_SENT}{0,80}${UB_START}tilmelding\w*${UB_END}`,
+    String.raw`${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden|frist\w*)${UB_END}`,
+    String.raw`${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}`,
+    String.raw`${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden\s+(?:kl\.?|d\.?|\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen|weekenden)|(?:sidste\s+|ny\s+|forlænget\s+)?frist\w*)${UB_END}`,
+    String.raw`${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}`,
+    KOMMENTER_DEADLINE_SOURCE,
+  ].join("|"),
   "i",
 );
 const SWAPPED_AROUND_RE = wordWrap("byttet\\s+rundt");
-const SU_TOKEN_RE = ubRegExp(String.raw`${UB_START}su(?=\.|\s|$)`, "i");
+const SU_TOKEN_RE = ubRegExp(String.raw`${UB_START}s\.?\s*u(?=\.|:|\s|$)`, "i");
 const INVITE_ONLY_RE = wordWrap(
   "inviterer(?:\\s+til)?|invitation|velkommen\\s+til",
 );
-const LEAD_RSVP_RE = ubRegExp(String.raw`^\s*(?:su|svarfrist)${UB_END}`, "i");
-const MEDBRING_RE = wordWrap("medbring\\w*");
-const EXCURSION_TYPE_RE = ubRegExp(
-  String.raw`udflugt|lejrskole|ekskursion|fagdag\s+ud\s+af\s+huset|ud\s+af\s+huset|vi\s+tager\s+(?:bussen|toget)|cykle\w*\s+rundt|${UB_START}på\s+tur${UB_END}|besøg\s+(?:i|på)\s+(?:.*kirke|museum|bibliotek|teater|svømmehal|skov|bondegård|zoo|akvarium|biograf|rådhus)|${UB_START}tur\s+(?:til(?!\s+at${UB_END})|i)${UB_END}|forældrefest`,
+const LEAD_RSVP_RE = ubRegExp(
+  String.raw`^\s*(?:s\.?\s*u\.?|svarfrist)${UB_END}`,
   "i",
+);
+const MEDBRING_RE = wordWrap("medbring\\w*");
+const HUSK_WORD_RE = wordWrap("husk");
+const EXCURSION_TYPE_RE = ubRegExp(
+  String.raw`udflugt|lejrskole|ekskursion|teatertur\w*|båltur\w*|skovtur\w*|fagdag\s+ud\s+af\s+huset|ud\s+af\s+huset|(?:vi|hele\s+klassen|klassen|børnene|eleverne)\s+(?:tager|kører)\s+(?:afsted\s+)?(?:til|på)${UB_END}|(?:vi\s+)?tager\s+(?:bussen|toget)|tager\s+(?:bus|tog)\s+til${UB_END}|går\s+turen\s+til${UB_END}|cykle\w*\s+rundt|${UB_START}på\s+tur${UB_END}|besøg(?:er)?(?:\s+(?:i|på))?\s+[^\n.!?]{0,25}${UB_START}(?:\p{L}*kirke|\p{L}*museum|\p{L}*museet|naturcenter\w*|naturcentr\w*|naturskol\w*|bibliotek|teater|svømmehal\w*|skøjtehal\w*|skøjtebane\w*|ishal\w*|skov|bondegård|zoo|akvarium|biograf|rådhus)|${UB_START}(?:\p{L}*museum|\p{L}*museet|naturcenter\w*|naturcentr\w*|naturskol\w*|skøjtehal\w*|skøjtebane\w*|ishal\w*|vinterbål\w*|bålplads\w*|julekoncert\w*|klassefest\w*|forældrefest\w*)${UB_END}|${UB_START}tur\s+(?:til(?!\s+at${UB_END})|i)${UB_END}|${EXTRA_EXCURSION_CUE_SOURCE}`,
+  "i",
+);
+const LUCIA_EVENT_RE = ubRegExp(
+  String.raw`${UB_START}(?:gå\s+)?lucia(?:\s*optog\w*|fest)?${UB_END}`,
+  "i",
+);
+const LUCIA_EXTERNAL_TRIP_RE = wordWrap(
+  "kirke\\w*|plejehjem\\w*|museum|museet|bussen|toget|udflugt\\w*|ekskursion\\w*|på\\s+tur",
 );
 const GIVE_BESKED_RSVP_RE = ubRegExp(
   String.raw`${UB_START}giv(?:e|er)?\s+(?:gerne\s+)?(?:os\s+|mig\s+)?besked\s+til\s+(?:os|mig|stuen|vuggestuen|børnehaven|sfo\w*|pædagog\w*|lærer\w*|kontoret|klassen)${UB_END}`,
@@ -82,16 +118,23 @@ export function classifyItemType(
     return "aendring";
   }
   if (
-    DIRECT_PAYMENT_TYPE_RE.test(stripGiftBudgetCaps(text)) ||
-    (KLASSEKASSE_TYPE_RE.test(text) && !isProceedsToClassFundOnly(text))
+    !isInstitutionalBudgetOrGovernanceNoise(text) &&
+    !isCanteenMenuPriceNoise(text) &&
+    (DIRECT_PAYMENT_TYPE_RE.test(stripGiftBudgetCaps(text)) ||
+      (BETALING_WORD_RE.test(text) && !EXCURSION_TYPE_RE.test(text)) ||
+      (KLASSEKASSE_TYPE_RE.test(text) && !isProceedsToClassFundOnly(text)))
   ) {
     return "betaling";
   }
   const swapPackItem = extractSubjectSwapPackingItem(text);
+  const hasExplicitRsvpDeadline = EXPLICIT_RSVP_DEADLINE_RE.test(text);
+  const hardChangeTarget = hasExplicitRsvpDeadline
+    ? text.replace(LUKKET_TOKEN_RE, " ")
+    : text;
   const hasHardChangeOrCancel =
-    HARD_CHANGE_RE.test(text) ||
-    isEarlyDismissalOrClosure(text) ||
-    isNegatedPackingText(text);
+    HARD_CHANGE_RE.test(hardChangeTarget) ||
+    (!hasExplicitRsvpDeadline && isEarlyDismissalOrClosure(text)) ||
+    (!hasExplicitRsvpDeadline && isNegatedPackingText(text));
   if (
     hasHardChangeOrCancel ||
     (!swapPackItem && SWAPPED_AROUND_RE.test(text))
@@ -99,7 +142,11 @@ export function classifyItemType(
     return "aendring";
   }
   const hasRsvpCue =
+    hasExplicitRsvpDeadline ||
     /svarfrist|tilmelding|indskrivning|sidste\s+frist|deadline\s+for/i.test(
+      text,
+    ) ||
+    /(?:d\.?\s*)?\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)/i.test(
       text,
     ) ||
     GIVE_BESKED_RSVP_RE.test(text) ||
@@ -112,17 +159,24 @@ export function classifyItemType(
   if (swapPackItem) {
     return "husk";
   }
+  const unquotedText = stripQuotedTitles(text);
+  const isLuciaExcursion =
+    LUCIA_EVENT_RE.test(unquotedText) &&
+    !/luciahygge/i.test(unquotedText) &&
+    (!(MEDBRING_RE.test(text) || HUSK_WORD_RE.test(text)) ||
+      LUCIA_EXTERNAL_TRIP_RE.test(unquotedText));
   if (
-    EXCURSION_TYPE_RE.test(text) ||
-    COMPOUND_TUR_RE.test(text) ||
-    CAMP_RETURN_CUE_RE.test(text) ||
-    isBioExcursionText(text)
+    EXCURSION_TYPE_RE.test(unquotedText) ||
+    COMPOUND_TUR_RE.test(unquotedText) ||
+    CAMP_RETURN_CUE_RE.test(unquotedText) ||
+    isBioExcursionText(unquotedText) ||
+    isLuciaExcursion
   ) {
     return "tur";
   }
   if (
     normalizedLlm === "tur" &&
-    !/juleklip\w*|informationsmøde|julehygge|julefrokost|forældrekaffe|bedsteforældredag|lucia(?:optog)?|fastelavn/i.test(
+    !/juleklip\w*|informationsmøde|julehygge|julefrokost|forældrekaffe|bedsteforældredag|luciahygge|fastelavn/i.test(
       text,
     )
   ) {

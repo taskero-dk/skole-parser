@@ -36,7 +36,7 @@ const RECAP_ADV = "(?:\\s+(?:også|alle|igen(?:\\s+i\\s+år)?|rigtig|så|meget|l
 const RECAP_PARTICIPLE = "(?:hygget|spist|sunget|danset|leget|klippet|klistret|bagt|pyntet|snakket|talt|spillet|fejret|holdt|nydt|smagt|malet|tegnet|bygget|haft|været|lavet|øvet|læst|skrevet|arbejdet|kigget|set|hørt|gået|cyklet|badet|svømmet|løbet|besøgt|afholdt|drukket|taget\\s+imod)";
 const RECAP_PRETERITE = "(?:hyggede|spiste|sang|dansede|legede|klippede|klistrede|bagte|pyntede|snakkede|spillede|fejrede|holdt|nød|smagte|malede|tegnede|byggede|havde|lavede|øvede|besøgte|afholdt)";
 export const PAST_LOOKBACK_RE = ubRegExp([
-    ubWrap("i\\s+går|sidste\\s+uge|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke"),
+    ubWrap("i\\s+går|sidste\\s+(?:uge|måneds?)|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke"),
     ubWrap("i\\s+(?:mandags|tirsdags|onsdags|torsdags|fredags|lørdags|søndags|morges|formiddags|eftermiddags)"),
     `(?<!${UB_START}når\\s)(?<!${UB_START}hvis\\s)${UB_START}${RECAP_SUBJECT}\\s+har${RECAP_ADV}\\s+${RECAP_PARTICIPLE}${UB_END}`,
     `(?<!${UB_START}når\\s)(?<!${UB_START}hvis\\s)${UB_START}har\\s+${RECAP_SUBJ_INV}${RECAP_ADV}\\s+${RECAP_PARTICIPLE}${UB_END}`,
@@ -170,7 +170,7 @@ export function isUndatedCozyAnticipationNoise(text, meta) {
         !HARD_DEADLINE_RE.test(text) &&
         !CONCRETE_PREP_OR_LOGISTICS_GUARD_RE.test(text));
 }
-const GIFT_CAP_AFTER_RE = ubRegExp(String.raw `${UB_START}(?:gave|pakke(?:leg)?)\w*[^.!?\n]{0,40}?(?:(?:på|til|for|af)\s+|\(\s*)?(?:maks\.?|max\.?|højst|op\s+til|under|ca\.?|omkring)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])\)?`, "gi");
+const GIFT_CAP_AFTER_RE = ubRegExp(String.raw `${UB_START}(?:gave|pakke(?:leg)?)\w*[^.!?]{0,75}?(?:(?:på|til|for|af)\s+|\(\s*)?(?:(?:maks\.?|max\.?|højst|op\s+til|under|ca\.?|omkring|mellem|fra)\s*(?:\d{1,4}\s*(?:[-–]|til)\s*)?|\d{1,4}\s*(?:[-–]|til)\s*)\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])\)?|${UB_START}(?:gave|pakke)(?!leg)\w*\s+(?:på|til)\s+(?:\d{1,3}\s*(?:[-–]|til)\s*)?\d{1,3}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])`, "gi");
 const GIFT_CAP_BEFORE_RE = ubRegExp(String.raw `${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)[^.!?\n]{0,35}(?:gave|pakke(?:leg)?)\w*${UB_END}`, "gi");
 const PAYMENT_CONTEXT_BEFORE_RE = wordWrap([
     "indbetal\\w*",

@@ -15,7 +15,9 @@ import {
   buildSmsRsvpHref,
   dedupeActions,
   mergePhotoEventAndRsvp,
+  mergeSameDocBirthdayAndRsvp,
 } from "./dedupe.ts";
+import { extractNonDeadlineEventDates } from "./flyer-helpers.ts";
 import { stripLeadingEmojiAndInviteBoilerplate } from "./flyer-poster-title.ts";
 import { classifyItemType, LEAD_DAYS_BY_TYPE } from "./item-classifier.ts";
 import { parseLlmResponse } from "./llm-json.ts";
@@ -115,7 +117,12 @@ export function normalizeExtractedItem(
 ): ExtractedAction | null {
   const source: ActionSource = options.source ?? "prose";
   const rawTitle = coerceNullString(item.title) ?? "Skole-opgave";
-  const title = stripLeadingEmojiAndInviteBoilerplate(rawTitle) || rawTitle;
+  const strippedTitle =
+    stripLeadingEmojiAndInviteBoilerplate(rawTitle) || rawTitle;
+  const title =
+    !/^https?:\/\//i.test(strippedTitle) && /^[a-zæøå]/.test(strippedTitle)
+      ? strippedTitle.charAt(0).toUpperCase() + strippedTitle.slice(1)
+      : strippedTitle;
   const quote =
     coerceNullString(item.quote) ?? coerceNullString(item.prep_note) ?? title;
   const rsvpOrPay =
@@ -130,6 +137,9 @@ export function normalizeExtractedItem(
     ),
   );
   const dateText = coerceNullString(item.date_text);
+  const sourceFieldsText = [quote, rsvpOrPay, timePlace]
+    .filter(Boolean)
+    .join("\n");
   const itemText = [title, quote, rsvpOrPay, timePlace]
     .filter(Boolean)
     .join(" ");
@@ -146,14 +156,27 @@ export function normalizeExtractedItem(
     itemText,
     options.today,
   );
-  const dlText = extractDeadlineFromText(
-    itemText,
+  const dlText =
+    extractDeadlineFromText(
+      sourceFieldsText,
+      options.today,
+      options.weekStartIso,
+      dlOpts,
+    ) ??
+    extractDeadlineFromText(title, options.today, options.weekStartIso, dlOpts);
+  const explicitInSourceFields = extractExplicitDates(
+    sourceFieldsText,
     options.today,
-    options.weekStartIso,
-    dlOpts,
   );
+  const truncatedWeekdayEchoToday =
+    dlText === options.today &&
+    dlRaw !== null &&
+    dlRaw !== options.today &&
+    quote.trimEnd().endsWith("…") &&
+    !explicitInSourceFields.includes(dlText);
   const deadline =
     dlText !== null &&
+    !truncatedWeekdayEchoToday &&
     (dlRaw === null || dlRaw === options.today || dlRaw !== dlText)
       ? dlText
       : (dlRaw ?? dlText);
@@ -207,6 +230,22 @@ export function normalizeExtractedItem(
         options.today,
         options.weekStartIso,
       );
+  if (deadline !== null && date === deadline) {
+    const altDate =
+      extractNonDeadlineEventDates(itemText, options.today).find(
+        (d) => d !== deadline,
+      ) ??
+      extractExplicitDates(itemText, options.today).find(
+        (d) => d !== deadline,
+      ) ??
+      (context.singleItem && context.fallbackOcrText
+        ? extractNonDeadlineEventDates(
+            context.fallbackOcrText,
+            options.today,
+          ).find((d) => d !== deadline)
+        : undefined);
+    date = altDate ?? null;
+  }
   if (date === null && deadline === null && options.subjectHint) {
     date = extractSingleSubjectEventDate(
       options.subjectHint,
@@ -295,7 +334,8 @@ export function normalizeLlmOutput(
 
   const afterPhotoMerge =
     source === "photo" ? mergePhotoEventAndRsvp(normalized) : normalized;
-  const deduped = dedupeActions(afterPhotoMerge);
+  const afterBdayMerge = mergeSameDocBirthdayAndRsvp(afterPhotoMerge);
+  const deduped = dedupeActions(afterBdayMerge, options.today);
   const result: {
     actions: ExtractedAction[];
     ocrText: string | null;

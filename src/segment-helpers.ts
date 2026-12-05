@@ -4,9 +4,13 @@ import {
   extractAllCapsPosterMedbringTitle,
   extractBirthdaySender,
   extractNonDeadlineEventDates,
+  foldPackingColonHeaderLines,
+  isPaymentPackSplitLine,
   isPhotoBlockFollowUp,
   isSingleCohesiveInvitationFlyer,
   LEADING_DECORATIVE_EMOJI_RE,
+  mergeProsePaymentSentences,
+  PAY_TOPIC_CONTEXT_RE,
   splitSentencesPreservingDanish,
   stripLeadingEmojiAndInviteBoilerplate,
 } from "./flyer-helpers.ts";
@@ -22,6 +26,8 @@ import {
   TOPIC_SPLIT_RE,
 } from "./noise-filters.ts";
 import { extractTimePlace, normalizePosterCase } from "./ocr-clean.ts";
+import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
+import { joinSoftProseLineWraps } from "./pdf-layout-normalize.ts";
 import {
   extractAmountDkk,
   extractDanishPhone,
@@ -29,6 +35,7 @@ import {
   extractUrl,
 } from "./post-layer.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
+import { buildSpecialBringDayTitle } from "./standing-rule-guard.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 const PLAN_HEADER_WORD_RE = ubRegExp(
@@ -56,16 +63,17 @@ export function groupCohesiveBlocks(
   isPhoto: boolean,
   todayIso = "2026-11-29",
 ): string[] {
-  const lines = paragraph
+  const source = isPhoto ? paragraph : joinSoftProseLineWraps(paragraph);
+  const rawLines = source
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
+  const lines = foldPackingColonHeaderLines(rawLines, todayIso);
   if (lines.length === 0) return [];
 
   const joinedAll = lines.join("\n");
-  if (isPhoto && isSingleCohesiveInvitationFlyer(joinedAll, todayIso)) {
+  if (isPhoto && isSingleCohesiveInvitationFlyer(joinedAll, todayIso))
     return [joinedAll];
-  }
 
   const blocks: string[] = [];
   let current: string[] = [];
@@ -75,9 +83,7 @@ export function groupCohesiveBlocks(
     const startsBullet = /^[-*•]\s+/.test(line);
     const startsNewTopic =
       TOPIC_SPLIT_RE.test(line) ||
-      (current.length > 0 &&
-        PHOTO_EVENT_CUE_RE.test(line) &&
-        current.some((c) => /klassekasse|mobilepay|betaling/i.test(c)));
+      isPaymentPackSplitLine(cleanLine, current, PHOTO_EVENT_CUE_RE.test(line));
     const prevLine = current[current.length - 1] ?? "";
     const prevEndedSentence = current.length > 0 && /[.!?]$/.test(prevLine);
     const startsUppercaseActionAfterOpenLine =
@@ -87,36 +93,30 @@ export function groupCohesiveBlocks(
       /^[A-ZÆØÅ]/.test(cleanLine.replace(LEADING_DECORATIVE_EMOJI_RE, "")) &&
       (ACTION_CUE_RE.test(cleanLine) || isBioExcursionText(cleanLine));
 
+    const cur0 = current[0] ?? "";
     if (
       isPhoto &&
       current.length === 1 &&
-      !ACTION_CUE_RE.test(current[0] ?? "") &&
-      (PLAN_HEADER_WORD_RE.test(current[0] ?? "") ||
-        /:$/.test(current[0] ?? "")) &&
-      extractNonDeadlineEventDates(current[0] ?? "", todayIso).length === 0 &&
+      !ACTION_CUE_RE.test(cur0) &&
+      !PAY_TOPIC_CONTEXT_RE.test(cur0) &&
+      (PLAN_HEADER_WORD_RE.test(cur0) || /:$/.test(cur0)) &&
+      extractNonDeadlineEventDates(cur0, todayIso).length === 0 &&
       extractNonDeadlineEventDates(cleanLine, todayIso).length > 0
     ) {
       current = [cleanLine];
       continue;
     }
 
-    const curEventDates =
-      isPhoto && current.length > 0
-        ? extractNonDeadlineEventDates(current.join("\n"), todayIso)
-        : [];
-    const lineEventDates =
-      isPhoto && current.length > 0
-        ? extractNonDeadlineEventDates(cleanLine, todayIso)
-        : [];
+    const curJoined = isPhoto && current.length > 0 ? current.join("\n") : "";
+    const curEventDates = curJoined
+      ? extractNonDeadlineEventDates(curJoined, todayIso)
+      : [];
+    const lineEventDates = curJoined
+      ? extractNonDeadlineEventDates(cleanLine, todayIso)
+      : [];
     const isPhotoFollowUp =
-      isPhoto &&
-      current.length > 0 &&
-      isPhotoBlockFollowUp(
-        cleanLine,
-        current.join("\n"),
-        curEventDates,
-        lineEventDates,
-      );
+      Boolean(curJoined) &&
+      isPhotoBlockFollowUp(cleanLine, curJoined, curEventDates, lineEventDates);
     const startsDistinctDateEvent =
       curEventDates.length > 0 &&
       lineEventDates.length > 0 &&
@@ -138,26 +138,18 @@ export function groupCohesiveBlocks(
     } else if (
       current.length > 0 &&
       /^\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}$/.test(line) &&
-      isBioExcursionText(`${current[current.length - 1] ?? ""} ${line}`)
+      isBioExcursionText(`${prevLine} ${line}`)
     ) {
-      current[current.length - 1] =
-        `${current[current.length - 1] ?? ""} ${line}`;
-    } else {
-      current.push(cleanLine);
-    }
+      current[current.length - 1] = `${prevLine} ${line}`;
+    } else current.push(cleanLine);
   }
-  if (current.length > 0) {
-    blocks.push(current.join("\n"));
-  }
+  if (current.length > 0) blocks.push(current.join("\n"));
 
-  if (!isPhoto) {
-    const sentences: string[] = [];
-    for (const block of blocks) {
-      sentences.push(...splitSentencesPreservingDanish(block));
-    }
-    return sentences;
-  }
-  return blocks;
+  return isPhoto
+    ? blocks
+    : mergeProsePaymentSentences(
+        blocks.flatMap(splitSentencesPreservingDanish),
+      );
 }
 
 const HINT_OVERLAP_STOPWORDS = new Set(
@@ -307,7 +299,7 @@ export function buildTitleFromSegment(
   subjectHint?: string,
 ): string {
   const strippedHandover = stripStaleHandoverPrefix(segment);
-  const titleSource = strippedHandover || segment;
+  const titleSource = normalizeSalutationKerning(strippedHandover || segment);
   const usableLines = titleSource
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -346,28 +338,26 @@ export function buildTitleFromSegment(
   if (/klassekasse/i.test(segment) && !isProceedsToClassFundOnly(segment)) {
     return "Indbetaling til klassekassen";
   }
-  if (/salatbar\w*\s+(?:er\s+)?lukket/i.test(segment)) {
+  if (/salatbar\w*\s+(?:er\s+)?lukket/i.test(segment))
     return "Salatbaren lukket – ekstra madpakke";
-  }
   if (
     /(?:kantine\w*|skolebod\w*|madordning\w*|diner\w*)\s+(?:er\s+)?lukket/i.test(
       segment,
     )
-  ) {
+  )
     return "Kantinen lukket – ekstra madpakke";
-  }
   if (/ingen\s+idræt/i.test(segment)) return "Ingen idræt (skemaændring)";
   if (
     /skole-?hjem/i.test(segment) &&
     /book|tid\s+til|senest|deadline|frist|tilmeld/i.test(segment)
-  ) {
+  )
     return "Book skole-hjem samtale";
-  }
   if (/ferie-?registrering/i.test(segment)) return "Ferie-registrering";
   const swapPackItem = extractSubjectSwapPackingItem(segment);
-  if (swapPackItem) {
+  if (swapPackItem)
     return truncateActionTitle(`Husk ${swapPackItem} (fag byttet rundt)`, 60);
-  }
+  const specialDayTitle = buildSpecialBringDayTitle(segment);
+  if (specialDayTitle) return truncateActionTitle(specialDayTitle, 60);
   const hintFallback =
     strippedHandover !== segment && usableLines.length === 0
       ? resolveStaleHandoverSubjectFallback(subjectHint, HINT_SKIP_RE)

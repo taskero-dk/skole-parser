@@ -1,4 +1,6 @@
 import type { ExtractedAction } from "./types.ts";
+export { withTruncatedDeadlineHint } from "./flyer-helpers.ts";
+export { stripAulaCommentHeaders } from "./governance-and-ocr-guards.ts";
 export declare function isBringContinuation(segment: string, prevSegment: string): boolean;
 export declare function isDeadlineContinuation(segment: string, prevSegment: string): boolean;
 export declare function mondayOfDateIso(iso: string): string | undefined;
@@ -31,7 +33,13 @@ export declare function advanceSegmentDateState(params: {
     inheritedDate: string | null;
     sawDate: boolean;
 };
-/** Resolves the inherited section date for a segment, prioritizing leading day headers over embedded deadline dates. */
-export declare function resolveSegmentInheritedDate(seg: string, explicitDates: string[], anchorToday: string, anchorWeekStart: string | undefined, rollForwardToday: string | undefined): string | null;
+/** Resolves the inherited section date for a segment, prioritizing leading day headers and non-deadline dates over embedded deadline dates. */
+export declare function resolveSegmentInheritedDate(seg: string, explicitDates: string[], anchorToday: string, anchorWeekStart: string | undefined, rollForwardToday: string | undefined, nonDeadlineDates?: string[], recurringRefToday?: string): string | null;
+/** Picks the event date for a segment, preferring explicit post-colon event dates over a leading row date prefix. */
+export declare function pickNonDeadlineSegmentDate(seg: string, explicitDates: string[], deadline: string | null, anchorToday: string): string | null;
+/** True when a non-photo message/post is a single cohesive birthday invitation (<= 1 event date, no past recap or separate school topics). */
+export declare function isCohesiveBirthdayDocument(text: string, anchorToday: string): boolean;
+/** Merges bring, deadline, and birthday sign-off continuation segments onto their preceding block. */
+export declare function mergeBlockContinuations(blocks: string[], includeBirthdaySignOff?: boolean): string[];
 /** Filters bare undated title echoes when `bodyText` is solely a recap, no-news intro, or undated anticipation. */
 export declare function filterRecapTitleEchoes(actions: ExtractedAction[], bodyText: string, title: string): ExtractedAction[];

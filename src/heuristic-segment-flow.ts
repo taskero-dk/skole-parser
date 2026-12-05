@@ -4,14 +4,26 @@ import {
   parseIsoParts,
   parseLatestUpcomingWeekday,
 } from "./danish-date.ts";
+import {
+  extractNonDeadlineEventDates,
+  INVITATION_FLYER_CUE_RE,
+  SIGN_OFF_PARA_RE,
+} from "./flyer-helpers.ts";
 import { isNoiseSegment } from "./noise-filters.ts";
 import {
+  COZY_NOISE_RE,
   isConversationalNoNewsIntro,
   isPastRecapNoise,
   isUndatedCozyAnticipationNoise,
+  PAST_LOOKBACK_RE,
 } from "./noise-recap-guards.ts";
+import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
+import { isPureProseTimingSentence } from "./ocr-place-time.ts";
 import type { ExtractedAction } from "./types.ts";
-import { UB_END, ubRegExp, wordWrap } from "./unicode-boundary.ts";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
+
+export { withTruncatedDeadlineHint } from "./flyer-helpers.ts";
+export { stripAulaCommentHeaders } from "./governance-and-ocr-guards.ts";
 
 const DEADLINE_CONT_START_RE = ubRegExp(
   String.raw`^(?:indbetales|betales|deadline|sidste\s+frist|frist|afleveres|bookes)${UB_END}`,
@@ -20,13 +32,17 @@ const DEADLINE_CONT_START_RE = ubRegExp(
 const DEADLINE_CONT_TOPIC_RE = wordWrap(
   "månedsopgave|opgave|tilmelding|seddel|skema|samtaleark|skole-?hjem|samtale|klassekasse|klassegave|betaling|lejrskole|mobilepay|kr\\.?",
 );
+const BRING_CONT_BLOCK_RE = ubRegExp(
+  String.raw`${UB_START}(?:klassekasse|betal\w*|indbetal\w*|mobilepay|s\.?\s*u\.?|senest|tilmelding|svar\s+udbedes)${UB_END}|\d+\s*(?:kr\.?|,-|dkk)`,
+  "i",
+);
 
 export function isBringContinuation(
   segment: string,
   prevSegment: string,
 ): boolean {
   const startsGroupBring =
-    /^(?:alle|eleverne|børnene|hvert\s+barn)\s+(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)/i.test(
+    /^(?:(?:alle|eleverne|børnene|hvert\s+barn)\s+(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)|hver\s+(?:familie|elev|deltager)\s+(?:medbring\w*|(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)))/i.test(
       segment,
     );
   const startsDirectBring =
@@ -55,8 +71,20 @@ export function isBringContinuation(
   if (/aflyst|ingen\s+idræt|lukket|mobilepay|klassekasse/i.test(segment)) {
     return false;
   }
+  if (BRING_CONT_BLOCK_RE.test(prevSegment)) {
+    return false;
+  }
+  if (
+    prevSegment.length > 55 &&
+    /medbring|pakkeleg|ønsker\s+man/i.test(prevSegment)
+  ) {
+    return false;
+  }
   return (
-    !isNoiseSegment(prevSegment) && !/klassekasse|betaling/i.test(prevSegment)
+    !isNoiseSegment(prevSegment) ||
+    (INVITATION_FLYER_CUE_RE.test(prevSegment) &&
+      !isPastRecapNoise(prevSegment) &&
+      extractExplicitDates(prevSegment, "2026-11-29").length > 0)
   );
 }
 
@@ -84,13 +112,15 @@ const LEADING_DAY_HEADER_RE =
   /^(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?:\s+(?:d\.?\s*)?\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)?(?=\s*[:-])/i;
 const REL_TODAY_ANCHOR_RE = wordWrap("i\\s+dag|dagens");
 const STALE_HANDOVER_PREFIX_RE = ubRegExp(
-  String.raw`^(?:(?:hej(?:\s+(?:med\s+jer|alle(?:\s+forældre)?|forældre))?|kære(?:\s+(?:alle\s+)?forældre)?)[.,!:\s]+)?i\s+dag\s+(?:får|har)\s+(?:jeres\s+|alle\s+)?børn(?:ene)?\s+(?:fået\s+)?en\s+(?:invitation|seddel|indbydelse)\s+med\s+hjem(?:\s*(?:[-–:,]+\s*(?:og\s+)?|\.\s+|\s+(?:til|om)${UB_END})\s*|\s*)`,
+  String.raw`^(?:(?:hej(?:\s+(?:med\s+jer|alle(?:\s+forældre)?|forældre))?|kære(?:\s+(?:alle\s+)?forældre)?)[.,!:\s]+)?i\s+dag\s+(?:får|har)\s+(?:jeres\s+|alle\s+)?børn(?:ene)?\s+(?:fået\s+)?en\s+(?:invitation|seddel|indbydelse)\s+med\s+hjem(?:\s+i\s+(?:tasken|skoletasken|rygsækken))?(?:\s*(?:[-–:,]+\s*(?:og\s+)?|\.\s+|\s+(?:til|om)${UB_END})\s*|\s*)`,
   "i",
 );
 
 /** Strips stale "I dag får jeres børn en invitation/seddel med hjem…" handover openers. */
 export function stripStaleHandoverPrefix(raw: string): string {
-  return raw.replace(STALE_HANDOVER_PREFIX_RE, "").trim();
+  return normalizeSalutationKerning(raw)
+    .replace(STALE_HANDOVER_PREFIX_RE, "")
+    .trim();
 }
 
 /** Resolves a clean subject-derived title when stripping a handover prefix leaves only a bare date or empty line. */
@@ -147,6 +177,22 @@ export function advanceSegmentDateState(params: {
       today: params.today,
     },
   );
+  const nonDlDates = extractNonDeadlineEventDates(
+    params.seg,
+    params.anchorToday,
+  );
+  if (
+    !staleTodayAnchor &&
+    params.explicitDates.length > 0 &&
+    nonDlDates.length === 0 &&
+    params.inheritedDate !== null
+  ) {
+    return {
+      staleTodayAnchor: null,
+      inheritedDate: params.inheritedDate,
+      sawDate: false,
+    };
+  }
   const next =
     staleTodayAnchor ??
     resolveSegmentInheritedDate(
@@ -155,6 +201,8 @@ export function advanceSegmentDateState(params: {
       params.anchorToday,
       params.anchorWeekStart,
       params.rollForwardToday,
+      nonDlDates,
+      params.today,
     );
   if (!next) {
     return {
@@ -174,13 +222,15 @@ export function advanceSegmentDateState(params: {
   };
 }
 
-/** Resolves the inherited section date for a segment, prioritizing leading day headers over embedded deadline dates. */
+/** Resolves the inherited section date for a segment, prioritizing leading day headers and non-deadline dates over embedded deadline dates. */
 export function resolveSegmentInheritedDate(
   seg: string,
   explicitDates: string[],
   anchorToday: string,
   anchorWeekStart: string | undefined,
   rollForwardToday: string | undefined,
+  nonDeadlineDates?: string[],
+  recurringRefToday?: string,
 ): string | null {
   const leadingMatch = LEADING_DAY_HEADER_RE.exec(seg);
   if (leadingMatch?.[0]) {
@@ -191,16 +241,121 @@ export function resolveSegmentInheritedDate(
         anchorToday,
         anchorWeekStart,
         rollForwardToday,
+        recurringRefToday,
       );
     if (leadingDate) return leadingDate;
   }
+  const eventDates =
+    nonDeadlineDates ?? extractNonDeadlineEventDates(seg, anchorToday);
+  if (eventDates[0]) return eventDates[0];
   if (explicitDates[0]) return explicitDates[0];
   return parseLatestUpcomingWeekday(
     seg,
     anchorToday,
     anchorWeekStart,
     rollForwardToday,
+    recurringRefToday,
   );
+}
+
+const LEADING_ROW_DATE_PREFIX_RE =
+  /^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag)(?:\s+(?:d\.?|den))?\s+(?:\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?|\d{1,2}\.?\s+(?:jan|feb|mar|apr|maj|juni|jun|juli|jul|aug|august|sep|sept|september|okt|oktober|nov|november|dec|december)[a-zæøå]*\.?(?:\s+\d{4})?)|(?:d\.?\s*)?\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*(?::|[-–](?!\s*\d{1,2}[/.]\d{1,2}))\s*([\s\S]+)$/i;
+
+const NON_BDAY_SCHOOL_TOPIC_RE = wordWrap([
+  "klassekasse\\w*",
+  "mobilepay",
+  "skole-?hjem",
+  "ferie-?registrering",
+  "månedsopgave\\w*",
+  "salatbar\\w*",
+  "kantine\\w*",
+  "skolebod\\w*",
+  "idrætstøj",
+  "svømmetøj",
+  "biblioteksbøger\\w*",
+  "aflyst",
+  "aflysning",
+  "skemaændring",
+  "forældremøde\\w*",
+  "udflugt\\w*",
+  "lejrskole\\w*",
+]);
+
+/** Picks the event date for a segment, preferring explicit post-colon event dates over a leading row date prefix. */
+export function pickNonDeadlineSegmentDate(
+  seg: string,
+  explicitDates: string[],
+  deadline: string | null,
+  anchorToday: string,
+): string | null {
+  const rowMatch = LEADING_ROW_DATE_PREFIX_RE.exec(seg);
+  if (rowMatch?.[1]) {
+    const postDates = extractExplicitDates(rowMatch[1], anchorToday);
+    const postEventDate = postDates.find((d) => d !== deadline);
+    if (postEventDate) return postEventDate;
+  }
+  return explicitDates.find((d) => d !== deadline) ?? null;
+}
+
+/** True when a non-photo message/post is a single cohesive birthday invitation (<= 1 event date, no past recap or separate school topics). */
+export function isCohesiveBirthdayDocument(
+  text: string,
+  anchorToday: string,
+): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 900) return false;
+  if (!/f[øo]dselsdag|foedselsdag/i.test(trimmed)) return false;
+  if (NON_BDAY_SCHOOL_TOPIC_RE.test(trimmed)) return false;
+  if (COZY_NOISE_RE.test(trimmed) || isPastRecapNoise(trimmed)) return false;
+  const paras = trimmed
+    .split(/\n\s*\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (paras.some((p) => PAST_LOOKBACK_RE.test(p))) return false;
+  return extractNonDeadlineEventDates(trimmed, anchorToday).length <= 1;
+}
+
+const BDAY_WORD_RE = wordWrap(String.raw`f[øo]dselsdag\w*|foedselsdag\w*`);
+const SIGN_OFF_START_RE = ubRegExp(
+  String.raw`${UB_START}(?:hilsner|hilsen|mvh|kh|dbh|fra)\s*[:.,-]?$`,
+  "i",
+);
+
+/** Merges bring, deadline, and birthday sign-off continuation segments onto their preceding block. */
+export function mergeBlockContinuations(
+  blocks: string[],
+  includeBirthdaySignOff = false,
+): string[] {
+  const merged: string[] = [];
+  for (const seg of blocks) {
+    const prev = merged[merged.length - 1];
+    const isBdaySignOff =
+      includeBirthdaySignOff &&
+      Boolean(prev) &&
+      BDAY_WORD_RE.test(prev ?? "") &&
+      ((seg.length < 80 && SIGN_OFF_PARA_RE.test(seg)) ||
+        (SIGN_OFF_START_RE.test(prev ?? "") &&
+          /^[A-ZÆØÅ][a-zæøå]{1,24}[.!]?$/.test(seg)));
+    const isProseTimingCont =
+      Boolean(prev) &&
+      isPureProseTimingSentence(seg) &&
+      extractExplicitDates(seg, "2026-11-29").length === 0 &&
+      !isNoiseSegment(prev ?? "");
+    if (
+      prev &&
+      (isBringContinuation(seg, prev) ||
+        isDeadlineContinuation(seg, prev) ||
+        isProseTimingCont ||
+        isBdaySignOff)
+    ) {
+      merged[merged.length - 1] = isBdaySignOff
+        ? `${prev}\n${seg}`
+        : `${prev} ${seg}`;
+    } else {
+      merged.push(seg);
+    }
+  }
+  return merged;
 }
 
 /** Filters bare undated title echoes when `bodyText` is solely a recap, no-news intro, or undated anticipation. */

@@ -1,3 +1,4 @@
+import type { RawLlmItem } from "./types.ts";
 export declare const INVITATION_FLYER_CUE_RE: RegExp;
 export declare const LEADING_DECORATIVE_EMOJI_RE: RegExp;
 /** Strips leading decorative emojis and boilerplate invitation openers when normalizing titles. */
@@ -10,3 +11,5 @@ export declare function extractAllCapsPosterMedbringTitle(segment: string, snapT
 export declare function joinSoftPosterLineWraps(text: string): string;
 /** Builds a clean human event title (plus concise bring hint when present) for invitation/poster blocks. */
 export declare function buildInvitationPosterTitle(segment: string, snapTitle: (raw: string, maxLen?: number) => string): string | null;
+/** Drops undated, dataless items that merely echo the subject/title line when stronger items exist. */
+export declare function filterSubjectHintEchoItems(items: RawLlmItem[], subjectHint?: string): RawLlmItem[];

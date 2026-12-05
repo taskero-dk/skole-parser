@@ -2,7 +2,7 @@ export declare const DEFAULT_CALENDAR_LOOKAHEAD_DAYS = 45;
 export declare const IN_SCHOOL_VISITOR_RE: RegExp;
 export declare const HARD_FUTURE_ACTION_RE: RegExp;
 export declare const CALENDAR_MEETING_RE: RegExp;
-/** Returns true for "mere info følger" / "mere info ... kommer" save-the-dates lacking concrete prep. */
+/** Returns true for "mere info følger" / tentative "foreløbigt" save-the-dates lacking concrete prep. */
 export declare function isSaveTheDateMereInfo(text: string): boolean;
 /** Filters calendar titles so only actionable, non-placeholder entries within horizon surface. */
 export declare function isActionableCalendarEntry(text: string, options?: {

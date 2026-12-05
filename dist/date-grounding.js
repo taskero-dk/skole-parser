@@ -1,4 +1,4 @@
-import { addDaysIso, coerceNullString, diffDaysIso, extractDeadlineFromText, extractExplicitDates, parseDanishDate, parseIsoParts, parseLatestUpcomingWeekday, resolveSchoolYearDate, } from "./danish-date.js";
+import { addDaysIso, coerceNullString, diffDaysIso, extractDeadlineFromText, extractExplicitDates, parseDanishDate, parseIsoParts, parseLatestUpcomingWeekday, resolveMonthlyOrdinalWeekday, resolveSchoolYearDate, } from "./danish-date.js";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const BARE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PAST_WEEKDAY_IDIOM_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "gi");
@@ -79,6 +79,11 @@ export function groundDate(emittedDate, dateText, itemContextText, todayIso, wee
             return contextExplicit[0];
         }
     }
+    if (contextExplicit.length === 0) {
+        const monthlyOrdinal = resolveMonthlyOrdinalWeekday(itemContextText, todayIso);
+        if (monthlyOrdinal)
+            return monthlyOrdinal;
+    }
     if (emittedIso) {
         let mentionedDows = new Set();
         if (contextExplicit.length === 0) {
@@ -113,6 +118,7 @@ export function groundDate(emittedDate, dateText, itemContextText, todayIso, wee
         }
         if (emittedIso === todayIso &&
             mentionedDows.size === 0 &&
+            !contextExplicit.includes(emittedIso) &&
             !TODAY_WORD_RE.test(itemContextText)) {
             const rfToday = weekStartIso && weekStartIso < todayIso ? undefined : todayIso;
             const ctxDate = (usableDateText

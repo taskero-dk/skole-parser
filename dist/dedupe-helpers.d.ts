@@ -1,5 +1,6 @@
 import type { ExtractedAction } from "./types.ts";
 export declare function stemDanishWord(word: string): string;
+export declare function extractStemsFromText(raw: string): Set<string>;
 export declare function actionsMatchTopic(a: ExtractedAction, b: ExtractedAction): boolean;
 export declare function isUndatedAction(action: ExtractedAction): boolean;
 export declare function splitChildTokens(val: string | undefined): string[];

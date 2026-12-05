@@ -61,7 +61,7 @@ const RECAP_PRETERITE =
 export const PAST_LOOKBACK_RE = ubRegExp(
   [
     ubWrap(
-      "i\\s+går|sidste\\s+uge|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke",
+      "i\\s+går|sidste\\s+(?:uge|måneds?)|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke",
     ),
     ubWrap(
       "i\\s+(?:mandags|tirsdags|onsdags|torsdags|fredags|lørdags|søndags|morges|formiddags|eftermiddags)",
@@ -258,7 +258,7 @@ export function isUndatedCozyAnticipationNoise(
 }
 
 const GIFT_CAP_AFTER_RE = ubRegExp(
-  String.raw`${UB_START}(?:gave|pakke(?:leg)?)\w*[^.!?\n]{0,40}?(?:(?:på|til|for|af)\s+|\(\s*)?(?:maks\.?|max\.?|højst|op\s+til|under|ca\.?|omkring)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])\)?`,
+  String.raw`${UB_START}(?:gave|pakke(?:leg)?)\w*[^.!?]{0,75}?(?:(?:på|til|for|af)\s+|\(\s*)?(?:(?:maks\.?|max\.?|højst|op\s+til|under|ca\.?|omkring|mellem|fra)\s*(?:\d{1,4}\s*(?:[-–]|til)\s*)?|\d{1,4}\s*(?:[-–]|til)\s*)\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])\)?|${UB_START}(?:gave|pakke)(?!leg)\w*\s+(?:på|til)\s+(?:\d{1,3}\s*(?:[-–]|til)\s*)?\d{1,3}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])`,
   "gi",
 );
 const GIFT_CAP_BEFORE_RE = ubRegExp(

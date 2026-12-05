@@ -1,3 +1,4 @@
+import { fixDanishOcrDiacritics } from "./ocr-danish-repair.js";
 import { extractPlaceFromText, findTimeExpressionWithGuard, isAllCapsHeading, normalizePosterCase, sanitizeLlmTimePlaceWithGuard, } from "./ocr-place-time.js";
 import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.js";
 export { extractPlaceFromText, isAllCapsHeading, normalizePosterCase };
@@ -124,7 +125,7 @@ function fixOcrTimes(text) {
     });
 }
 function fixPosterDigitSwaps(text) {
-    return text
+    return fixDanishOcrDiacritics(text)
         .replace(POSTER_JULE_UPPER_RE, "J$1")
         .replace(POSTER_JULE_LOWER_RE, "j$1")
         .replace(/(^|\s)0([Gg])(?=\s|$)/gm, (_, ws, g) => `${ws}${g === "G" ? "O" : "o"}${g}`)

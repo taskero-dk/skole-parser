@@ -19,9 +19,21 @@ import {
 } from "./calendar-noise.ts";
 import { extractExplicitDates } from "./danish-date.ts";
 import {
-  isRoutineHomeworkExcursionLine,
+  isParentAckReplyNoise,
+  isParentQuestionNoise,
+  isRoutineHomeworkOnly,
   stripQuotedTitles,
 } from "./excursion-guards.ts";
+import {
+  isBareContactLine,
+  isBarePhotoHeaderAction,
+  isBarePhotoHeaderLine,
+  isCanteenMenuPriceNoise,
+  isInstitutionalBudgetOrGovernanceNoise,
+  isUndatedCurriculumOrPickupNoise,
+  isUndatedOptionalVolunteerNoise,
+  KL_OR_PHONE_OR_URL_RE,
+} from "./governance-and-ocr-guards.ts";
 import {
   BLANK_FORM_OCR_RE,
   COZY_NOISE_RE,
@@ -36,6 +48,7 @@ import {
   UNIT_PRICE_LINE_RE,
   UNIT_PRICE_OVERRIDE_RE,
 } from "./noise-recap-guards.ts";
+import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
 import {
   isBioExcursionText,
   NON_PE_MOVEMENT_RE,
@@ -55,6 +68,8 @@ export {
   HARD_DEADLINE_RE,
   IN_SCHOOL_VISITOR_RE,
   isActionableCalendarEntry,
+  isBarePhotoHeaderAction,
+  isBarePhotoHeaderLine,
   isProceedsToClassFundOnly,
   isSaveTheDateMereInfo,
   isStandingPolicyRule,
@@ -75,7 +90,7 @@ const BDAY_CUE_RE = wordWrap(
   "kl\\.?\\s*\\d|inviter\\w*|invitation|\\d+\\s*års\\s+fødselsdag|hold(?:er)?\\s+fødselsdag|har\\s+fødselsdag|skal\\s+(?:til|fejre\\s+\\p{L}+s)\\s+fødselsdag|deler\\s+ud|gave",
 );
 const STORY_WORD_RE = wordWrap(
-  "læs(?:e|er|te)|historie[rn]?|kapitel|teksten|bogen",
+  "læs(?:e|er|te)|historie[rn]?|kapitel|teksten|bogen|arbejd(?:er|e)\\s+(?:[\\p{L}]+\\s+){0,2}med|emne(?:t)?|forløb(?:et)?|film(?:en)?|sang(?:en)?|tema(?:et)?",
 );
 const EXT_FLYER_GROUP_RE = wordWrap(
   "(?:information|opslag|nyheder)\\s+udefra|ekstern(?:e)?\\s+(?:info|tilbud|opslag)",
@@ -102,19 +117,6 @@ const GENERELT_BANNER_TITLE_RE =
 const PHYSICAL_OR_ADMIN_ACTION_CUE_RE = wordWrap(
   "medbring\\w*|idrætstøj|gymnastiktøj|svømmetøj|badetøj|håndklæde|udetøj|regntøj|termotøj|biblioteksbøger\\w*|konserves\\s*glas|vinkelmåler|tegnetrekant|passer|lineal|chromebook|oplader|genbrugsmaterialer|mælkekarton\\w*|madpakke|drikkedunk|kostume|penalhus|aflyst|aflysning|lukket|udflugt|ekskursion|lejrskole|mobilepay|klassekasse|tilmelding|book(?:e)?|\\d+\\s*(?:,-|kr\\.?|dkk)",
 );
-const BARE_HEADER_TERM_RE = wordWrap(
-  "ugemenu|uge-?menu|madplan|mad-?plan|menuplan|ugens\\s+(?:menu|mad(?:plan)?|plan|brev|info)|frokostmenu|frokostplan|skolemad|madordning\\w*|kantine(?:ns?)?(?:\\s+menu)?|skolebod(?:en)?(?:\\s+menu)?|salatbar(?:en)?|diner|menu|ugeplan|ugebrev|skoleskema|tidsskema|skema|månedsplan|årsplan|aktivitetsplan|nyhedsbrev|generelt\\s+om\\s+ugen|til\\s+kalenderen|klassens\\s+kalender|vigtige\\s+datoer|dagens\\s+ret|ugens\\s+ret",
-);
-const BARE_HEADER_QUALIFIER_RE = wordWrap(
-  "(?:for|i|til|fra|af|med|og|den|det|på|om|se|her|er|ny|opdateret|vedhæftet|vedhæftede)|(?:for\\s+)?uge\\s*\\d{1,2}|\\d{1,2}\\.?\\s*[a-zæøå]|\\d{1,2}\\.\\s*klasse|20\\d{2}|(?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|okt|nov|dec)|[a-zæøå]*(?:skole\\w*|børnehave\\w*|sfo\\w*|fritids\\w*|klub\\w*)",
-  "gi",
-);
-const HEADER_LEAD_VERB_RE =
-  /^(?:husk(?:\s+at)?|se|tjek|læs|info\s+om|orientering\s+om)\s+/i;
-const KL_OR_PHONE_OR_URL_RE = ubRegExp(
-  String.raw`${UB_START}kl\.?\s*\d|${UB_START}\d{8}${UB_END}|https?:\/\/|\.[a-z]{2,}\/`,
-  "i",
-);
 const LEKTIER_WORD_RE = wordWrap("lektie[rn]?");
 const PAY_GUARD_RE = wordWrap("mobilepay|klassekasse|indbetal");
 const AMOUNT_DKK_RE = ubRegExp(
@@ -133,38 +135,83 @@ function isActionableBirthdaySegment(seg: string): boolean {
   return BDAY_CUE_RE.test(seg);
 }
 
+function isSharedChatterOrGovernanceNoise(text: string): boolean {
+  return (
+    isInstitutionalBudgetOrGovernanceNoise(text) ||
+    isCanteenMenuPriceNoise(text) ||
+    isUndatedOptionalVolunteerNoise(text) ||
+    OPTIONAL_FLYER_RE.test(text) ||
+    BLANK_FORM_OCR_RE.test(text) ||
+    (IN_SCHOOL_VISITOR_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text)) ||
+    (UNIT_PRICE_LINE_RE.test(text) && !UNIT_PRICE_OVERRIDE_RE.test(text)) ||
+    isPastRecapNoise(text) ||
+    (COZY_NOISE_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text)) ||
+    isConditionalReassuranceNoise(text) ||
+    isSaveTheDateMereInfo(text)
+  );
+}
+
+const GUARDED_TYPES_RE = /fødselsdag|foedselsdag/i;
+const BARE_SALUTATION_RE = ubRegExp(
+  String.raw`^(?:kære|hej|hejsa|goddag|velkommen|venlig\s+hilsen|med\s+venlig\s+hilsen|mvh|kh|dbh|de\s+bedste\s+hilsner|god\s+weekend|god\s+ferie|hilsen)${UB_END}(?:(?:\d{1,2}\.(?:[A-Za-zÆØÅæøå]|\s*klasse)|[^.!?\n])){0,65}[,.:!?]?$`,
+  "i",
+);
+const BARE_WEEKDAY_DATE_HEADER_RE =
+  /^(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?:\s+(?:d\.?|den))?\s+\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s*[:\-–]?$/i;
+
+/** Shared noise guard for ONNX rescue candidates before scoring and before emission. */
+export function isOnnxCandidateNoise(
+  segment: string,
+  meta?: {
+    date?: string | null;
+    deadline?: string | null;
+    timePlace?: string | null;
+    skipShortCheck?: boolean;
+  },
+): boolean {
+  const trimmed = normalizeSalutationKerning(segment).trim();
+  if (!meta?.skipShortCheck && trimmed.length < 14) return true;
+  return (
+    isStandingPolicyRule(trimmed) ||
+    BARE_SALUTATION_RE.test(trimmed) ||
+    BARE_WEEKDAY_DATE_HEADER_RE.test(trimmed) ||
+    isBarePhotoHeaderLine(trimmed) ||
+    isBareContactLine(trimmed) ||
+    isRoutineHomeworkOnly(trimmed) ||
+    isParentQuestionNoise(trimmed) ||
+    isParentAckReplyNoise(trimmed) ||
+    isUndatedCurriculumOrPickupNoise(trimmed, meta) ||
+    isSharedChatterOrGovernanceNoise(trimmed) ||
+    isUndatedCozyAnticipationNoise(trimmed, meta)
+  );
+}
+
 /** Filters conversational chatter, in-school visitor FYIs, canteen prices, external flyers, and blank forms. */
 export function isNoiseSegment(segment: string): boolean {
   const trimmed = segment.trim();
-  if (trimmed.length < 6) return true;
-  if (isStandingPolicyRule(trimmed)) return true;
+  if (trimmed.length < 6 || isStandingPolicyRule(trimmed)) return true;
   if (
     isUnanchoredTripCancellation(trimmed) &&
     !HARD_FUTURE_ACTION_RE.test(trimmed)
-  )
+  ) {
     return true;
+  }
   if (
-    (ROUTINE_HOMEWORK_RE.test(trimmed) ||
-      isRoutineHomeworkExcursionLine(trimmed)) &&
-    !HARD_DEADLINE_RE.test(trimmed)
-  )
+    isBareContactLine(trimmed) ||
+    isRoutineHomeworkOnly(trimmed) ||
+    isParentQuestionNoise(trimmed) ||
+    isParentAckReplyNoise(trimmed) ||
+    isUndatedCurriculumOrPickupNoise(trimmed)
+  ) {
     return true;
-  if (OPTIONAL_FLYER_RE.test(trimmed) || BLANK_FORM_OCR_RE.test(trimmed))
-    return true;
+  }
   if (
-    IN_SCHOOL_VISITOR_RE.test(trimmed) &&
-    !HARD_FUTURE_ACTION_RE.test(trimmed)
-  )
+    isSharedChatterOrGovernanceNoise(trimmed) ||
+    isConversationalNoNewsIntro(trimmed) ||
+    isUndatedCozyAnticipationNoise(trimmed)
+  ) {
     return true;
-  if (UNIT_PRICE_LINE_RE.test(trimmed) && !UNIT_PRICE_OVERRIDE_RE.test(trimmed))
-    return true;
-  if (isPastRecapNoise(trimmed) || isConversationalNoNewsIntro(trimmed))
-    return true;
-  if (isUndatedCozyAnticipationNoise(trimmed)) return true;
-  if (COZY_NOISE_RE.test(trimmed) && !HARD_FUTURE_ACTION_RE.test(trimmed))
-    return true;
-  if (isConditionalReassuranceNoise(trimmed)) return true;
-  if (isSaveTheDateMereInfo(trimmed)) return true;
+  }
   const unquotedTrimmed = stripQuotedTitles(trimmed);
   const baseCueTarget = STORY_WORD_RE.test(unquotedTrimmed)
     ? unquotedTrimmed
@@ -173,15 +220,13 @@ export function isNoiseSegment(segment: string): boolean {
     ? stripClassFundWords(baseCueTarget)
     : baseCueTarget;
   const hasCue = ACTION_CUE_RE.test(cueTarget) || isBioExcursionText(cueTarget);
-  if (MENU_DOC_RE.test(trimmed) && !hasCue && !HARD_DEADLINE_RE.test(trimmed))
+  if (MENU_DOC_RE.test(trimmed) && !hasCue && !HARD_DEADLINE_RE.test(trimmed)) {
     return true;
+  }
   if (!hasCue) return true;
-  if (
-    /fødselsdag|foedselsdag/i.test(trimmed) &&
-    !isActionableBirthdaySegment(trimmed)
-  )
-    return true;
-  return false;
+  return (
+    GUARDED_TYPES_RE.test(trimmed) && !isActionableBirthdaySegment(trimmed)
+  );
 }
 
 /** Identifies third-party external community bulletin posts ("Information udefra" / external offers). */
@@ -190,73 +235,6 @@ export function isExternalFlyerGroups(groups: string[]): boolean {
   return (
     nonEmpty.length > 0 && nonEmpty.every((g) => EXT_FLYER_GROUP_RE.test(g))
   );
-}
-
-/** Returns true for bare document/menu/schedule header lines without actionable detail. */
-export function isBarePhotoHeaderLine(line: string): boolean {
-  const cleaned = line
-    .replace(/^[-*•]+\s*/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!cleaned || cleaned.length > 80) return false;
-  if (
-    ACTION_CUE_RE.test(cleaned) ||
-    HARD_DEADLINE_RE.test(cleaned) ||
-    KL_OR_PHONE_OR_URL_RE.test(cleaned)
-  ) {
-    return false;
-  }
-  if (/^uge\s*\d{1,2}(?:\s*[-–/:]\s*\d{2,4})?\s*:?\s*$/i.test(cleaned))
-    return true;
-  if (!BARE_HEADER_TERM_RE.test(cleaned)) return false;
-  const remainder = cleaned
-    .replace(ubRegExp(BARE_HEADER_TERM_RE.source, "gi"), " ")
-    .replace(BARE_HEADER_QUALIFIER_RE, " ")
-    .replace(/[\d\p{P}\p{S}]+/gu, " ")
-    .trim();
-  return !remainder || remainder.split(/\s+/).filter(Boolean).length <= 1;
-}
-
-/** Rejects bare header-only items (e.g. "Ugemenu" / "Madplan") lacking actionable detail. */
-export function isBarePhotoHeaderAction(action: {
-  title: string;
-  quote: string;
-  deadline?: string | null;
-  timePlace?: string | null;
-  rsvpPhone?: string | null;
-  mobilePayBox?: string | null;
-  amountDkk?: number | null;
-  url?: string | null;
-}): boolean {
-  if (
-    action.deadline ||
-    action.timePlace ||
-    action.rsvpPhone ||
-    action.mobilePayBox ||
-    (action.amountDkk !== null && action.amountDkk !== undefined) ||
-    action.url
-  ) {
-    return false;
-  }
-  if (
-    ACTION_CUE_RE.test(action.quote) ||
-    HARD_DEADLINE_RE.test(action.quote) ||
-    KL_OR_PHONE_OR_URL_RE.test(action.quote)
-  ) {
-    return false;
-  }
-  const strippedTitle = action.title.replace(HEADER_LEAD_VERB_RE, "").trim();
-  if (!isBarePhotoHeaderLine(strippedTitle)) return false;
-  const quoteLines = action.quote
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (
-    quoteLines.length === 0 ||
-    quoteLines.every((l) => isBarePhotoHeaderLine(l))
-  )
-    return true;
-  return MENU_DOC_RE.test(`${action.title} ${action.quote}`);
 }
 
 /** True when `text` retains a concrete non-fund action or excursion cue after stripping proceeds-only fund mentions. */
@@ -275,9 +253,12 @@ export function isLlmNoiseAction(action: {
   quote: string;
   type: string;
   deadline: string | null;
+  date?: string | null;
+  timePlace?: string | null;
 }): boolean {
   const text = `${action.title} ${action.quote}`.trim();
   if (!text) return true;
+  if (isBareContactLine(action.quote)) return true;
   if (
     isProceedsToClassFundOnly(action.quote) &&
     (action.type === "betaling" ||
@@ -301,14 +282,16 @@ export function isLlmNoiseAction(action: {
     return true;
   }
   if (isBarePhotoHeaderAction(action)) return true;
+  const unquotedText = stripQuotedTitles(text);
+  const cueTarget = STORY_WORD_RE.test(unquotedText) ? unquotedText : text;
   if (
     LEKTIER_WORD_RE.test(text) &&
-    !HARD_DEADLINE_RE.test(text) &&
-    !PHYSICAL_OR_ADMIN_ACTION_CUE_RE.test(text)
+    !HARD_DEADLINE_RE.test(unquotedText) &&
+    !PHYSICAL_OR_ADMIN_ACTION_CUE_RE.test(unquotedText)
   ) {
     return true;
   }
-  const hasCue = ACTION_CUE_RE.test(text) || isBioExcursionText(text);
+  const hasCue = ACTION_CUE_RE.test(cueTarget) || isBioExcursionText(cueTarget);
   if (MENU_DOC_RE.test(text) && !hasCue && !HARD_DEADLINE_RE.test(text))
     return true;
   if (
@@ -338,18 +321,21 @@ export function isLlmNoiseAction(action: {
   )
     return true;
   if (
-    (ROUTINE_HOMEWORK_RE.test(text) || isRoutineHomeworkExcursionLine(text)) &&
-    !HARD_DEADLINE_RE.test(text)
+    isRoutineHomeworkOnly(text) ||
+    isParentQuestionNoise(action.quote) ||
+    isParentQuestionNoise(action.title) ||
+    isParentAckReplyNoise(action.quote) ||
+    isParentAckReplyNoise(action.title) ||
+    isUndatedCurriculumOrPickupNoise(action.quote, {
+      date: action.date ?? null,
+      deadline: action.deadline,
+      timePlace: action.timePlace ?? null,
+    })
   )
     return true;
   if (isPureVikarStaffingNoise(text, hasCue, HARD_DEADLINE_RE.test(text)))
     return true;
-  if (IN_SCHOOL_VISITOR_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text))
-    return true;
-  if (OPTIONAL_FLYER_RE.test(text) || BLANK_FORM_OCR_RE.test(text)) return true;
-  if (UNIT_PRICE_LINE_RE.test(text) && !UNIT_PRICE_OVERRIDE_RE.test(text))
-    return true;
-  if (isPastRecapNoise(text)) return true;
+  if (isSharedChatterOrGovernanceNoise(text)) return true;
   if (
     isConversationalNoNewsIntro(
       text,
@@ -362,14 +348,10 @@ export function isLlmNoiseAction(action: {
   )
     return true;
   if (isUndatedCozyAnticipationNoise(text, action)) return true;
-  if (COZY_NOISE_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text))
-    return true;
   if (
     isConditionalReassuranceNoise(action.quote) ||
-    isConditionalReassuranceNoise(text)
+    isSaveTheDateMereInfo(action.quote)
   )
-    return true;
-  if (isSaveTheDateMereInfo(action.quote) || isSaveTheDateMereInfo(text))
     return true;
   return (
     !action.deadline &&
@@ -379,6 +361,12 @@ export function isLlmNoiseAction(action: {
 
 /** Extracts monetary amount in DKK from Danish payment text. */
 export function extractAmountDkk(text: string): number | null {
+  if (
+    isInstitutionalBudgetOrGovernanceNoise(text) ||
+    isCanteenMenuPriceNoise(text)
+  ) {
+    return null;
+  }
   const m = AMOUNT_DKK_RE.exec(stripGiftBudgetCaps(text));
   if (!m?.[1]) return null;
   const amount = Number(m[1].replaceAll(".", ""));

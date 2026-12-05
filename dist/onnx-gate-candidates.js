@@ -1,19 +1,21 @@
 import { diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
-import { dedupeActions } from "./dedupe.js";
-import { coalesceParagraphs } from "./flyer-helpers.js";
-import { advanceSegmentDateState, isBringContinuation, isDeadlineContinuation, mondayOfDateIso, } from "./heuristic-segment-flow.js";
-import { isBarePhotoHeaderLine, isLlmNoiseAction, isProceedsToClassFundOnly, MENU_DOC_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
-import { isPastRecapNoise } from "./noise-recap-guards.js";
+import { dedupeActions, mergeSameDocBirthdayAndRsvp } from "./dedupe.js";
+import { isActionableUndatedOnnxHusk } from "./excursion-guards.js";
+import { coalesceParagraphs, extractNonDeadlineEventDates, } from "./flyer-helpers.js";
+import { isHardAnchoredOnnxAction } from "./governance-and-ocr-guards.js";
+import { advanceSegmentDateState, isCohesiveBirthdayDocument, mergeBlockContinuations, mondayOfDateIso, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
+import { isLlmNoiseAction, isOnnxCandidateNoise, isProceedsToClassFundOnly, MENU_DOC_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
+import { findTimeExpression } from "./ocr-clean.js";
+import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
 import { classifyItemType, normalizeLlmOutput } from "./post-layer.js";
 import { prepareTextChunks } from "./pre-layer.js";
 import { buildTitleFromSegment, extractRsvpPaySnippet, extractTimePlace, formatTitleWithSubjectHint, groupCohesiveBlocks, snapTruncatedPrefix, } from "./segment-helpers.js";
-import { hasConcreteActionAnchor, isStandingPolicyRule, } from "./standing-rule-guard.js";
-import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
+import { hasConcreteActionAnchor, isSpecialBringDayCovered, isStandingPolicyRule, } from "./standing-rule-guard.js";
+import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const MAX_RESCUE_CANDIDATES = 16;
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw `${UB_START}uge\s*\d+`, "i");
-const BARE_SALUTATION_RE = ubRegExp(String.raw `^(?:kære|hej|hejsa|goddag|velkommen|venlig\s+hilsen|med\s+venlig\s+hilsen|mvh|kh|dbh|de\s+bedste\s+hilsner|god\s+weekend|god\s+ferie|hilsen)${UB_END}[^.!?]{0,60}[.!?]?$`, "i");
 function normSnippet(raw) {
     return raw.toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -27,7 +29,9 @@ function isCoveredByExisting(seg, existingActions) {
         if (!q)
             return false;
         const qHead = q.slice(0, Math.min(28, q.length));
-        return q.includes(segHead) || normSeg.includes(qHead);
+        if (q.includes(segHead) || normSeg.includes(qHead))
+            return true;
+        return isSpecialBringDayCovered(seg, `${a.title} ${a.quote}`);
     });
 }
 /** Extracts uncaptured Danish prose/post segments as candidates for CPU ONNX recall rescue. */
@@ -72,27 +76,32 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
     let inheritedDate = prep.calendarEntries.length === 1
         ? (prep.calendarEntries[0]?.date ?? null)
         : pastOnlyDocDate;
-    const rawParas = bodyToScan
-        .split(/\n\s*\n+/)
-        .map((p) => p.trim())
-        .filter(Boolean);
+    const isSingleBday = isCohesiveBirthdayDocument(bodyToScan, anchorToday);
+    const rawParas = isSingleBday
+        ? bodyToScan.trim()
+            ? [bodyToScan.trim()]
+            : []
+        : bodyToScan
+            .split(/\n\s*\n+/)
+            .map((p) => p.trim())
+            .filter(Boolean);
     const paras = coalesceParagraphs(rawParas, false);
+    const resolveTimeRange = buildParagraphTimeRangeResolver(paras, {
+        stripHeader: stripAulaCommentHeaders,
+        findTime: findTimeExpression,
+        extractDates: (t) => extractNonDeadlineEventDates(t, anchorToday),
+    });
     const candidates = [];
-    for (const para of paras) {
+    for (const [paraIndex, para] of paras.entries()) {
         if (UGE_WEEK_RE.test(para) || /:\s/.test(para))
             inheritedDate = pastOnlyDocDate;
-        const blocks = groupCohesiveBlocks(para, false, anchorToday);
-        const merged = [];
-        for (const seg of blocks) {
-            const prev = merged[merged.length - 1];
-            if (prev &&
-                (isBringContinuation(seg, prev) || isDeadlineContinuation(seg, prev))) {
-                merged[merged.length - 1] = `${prev} ${seg}`;
-            }
-            else {
-                merged.push(seg);
-            }
-        }
+        const strippedPara = stripAulaCommentHeaders(para);
+        if (!strippedPara)
+            continue;
+        const blocks = isSingleBday
+            ? [strippedPara]
+            : groupCohesiveBlocks(strippedPara, false, anchorToday);
+        const merged = mergeBlockContinuations(blocks, false);
         let paraSawRule = false;
         for (const seg of merged) {
             const explicitDates = extractExplicitDates(seg, anchorToday);
@@ -119,17 +128,22 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
             if (paraSawRule && !hasConcreteActionAnchor(seg))
                 continue;
             const clean = seg.replace(/\s+/g, " ").trim();
-            if (clean.length < 14 || isBarePhotoHeaderLine(clean))
-                continue;
-            if (MENU_DOC_RE.test(clean) || isPastRecapNoise(clean))
-                continue;
-            if (BARE_SALUTATION_RE.test(clean) || ROUTINE_HOMEWORK_RE.test(clean))
+            const candDl = extractDeadlineFromText(clean, anchorToday, anchorWeekStart);
+            const candOwnDate = state.staleTodayAnchor ??
+                pickNonDeadlineSegmentDate(clean, explicitDates, candDl, anchorToday);
+            if (MENU_DOC_RE.test(clean) ||
+                isOnnxCandidateNoise(clean, { date: candOwnDate, deadline: candDl }))
                 continue;
             if (isCoveredByExisting(clean, existingActions))
                 continue;
+            const candEffectiveDate = candOwnDate ?? (candDl ? null : inheritedDate);
+            const candTimeRange = findTimeExpression(clean) === null
+                ? resolveTimeRange(candEffectiveDate, paraIndex)
+                : null;
             candidates.push({
                 segment: clean,
                 inheritedDate: state.staleTodayAnchor ?? inheritedDate,
+                ...(candTimeRange ? { inheritedTimeRange: candTimeRange } : {}),
                 ...(options.subjectHint ? { subjectHint: options.subjectHint } : {}),
             });
             if (candidates.length >= MAX_RESCUE_CANDIDATES)
@@ -139,14 +153,17 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
     return candidates;
 }
 function mapOnnxLabelToItemType(label, seg) {
-    if (label === "aendring")
-        return "aendring";
     const heuristicType = classifyItemType(seg);
-    if (label === "pakke")
-        return heuristicType === "tur" ? "tur" : "husk";
-    if (heuristicType === "betaling" || heuristicType === "foedselsdag") {
+    if (heuristicType === "aendring" ||
+        heuristicType === "tur" ||
+        heuristicType === "betaling" ||
+        heuristicType === "foedselsdag") {
         return heuristicType;
     }
+    if (label === "aendring")
+        return "aendring";
+    if (label === "pakke")
+        return "husk";
     return "svarfrist";
 }
 /** Applies ONNX CPU gate scores for precision shielding and recall rescue over heuristic actions. */
@@ -168,8 +185,7 @@ export function applyOnnxGateToActions(params) {
             kept.push(action);
             continue;
         }
-        const hasHardAnchor = Boolean(action.mobilePayBox || action.rsvpPhone || action.url || action.deadline);
-        if (hasHardAnchor) {
+        if (isHardAnchoredOnnxAction(action)) {
             kept.push(action);
             continue;
         }
@@ -195,29 +211,40 @@ export function applyOnnxGateToActions(params) {
         const actionableProb = Math.max(score.confidence, 1 - score.probs.stoej);
         if (actionableProb < rescueThreshold)
             continue;
-        if (BARE_SALUTATION_RE.test(cand.segment) ||
-            ROUTINE_HOMEWORK_RE.test(cand.segment) ||
-            isPastRecapNoise(cand.segment) ||
-            isStandingPolicyRule(cand.segment))
-            continue;
-        if (score.label === "opgave" && isProceedsToClassFundOnly(cand.segment))
-            continue;
         const explicitDates = extractExplicitDates(cand.segment, anchorToday);
         const deadline = extractDeadlineFromText(cand.segment, anchorToday, params.options.weekStartIso);
         const itemType = mapOnnxLabelToItemType(score.label, cand.segment);
-        const nonDeadlineDate = explicitDates.find((d) => d !== deadline) ??
-            (deadline ? null : cand.inheritedDate);
+        const nonDeadlineDate = pickNonDeadlineSegmentDate(cand.segment, explicitDates, deadline, anchorToday) ?? (deadline ? null : cand.inheritedDate);
+        const baseTimePlace = extractTimePlace(cand.segment);
+        const timePlace = itemType === "tur" || itemType === "husk"
+            ? mergeTimeRangeIntoTimePlace(baseTimePlace, cand.inheritedTimeRange ?? null, findTimeExpression(cand.segment) !== null)
+            : baseTimePlace;
+        if (isOnnxCandidateNoise(cand.segment, {
+            date: nonDeadlineDate,
+            deadline,
+            timePlace,
+            skipShortCheck: true,
+        }))
+            continue;
+        if (score.label === "opgave" && isProceedsToClassFundOnly(cand.segment))
+            continue;
+        if (itemType === "husk" &&
+            !nonDeadlineDate &&
+            !deadline &&
+            !isActionableUndatedOnnxHusk(cand.segment))
+            continue;
         const hinted = formatTitleWithSubjectHint(cand.subjectHint, cand.segment, deadline) ??
             cand.segment;
+        const rescueQuote = snapTruncatedPrefix(cand.segment, 220, 80);
         rescueItems.push({
             date_text: nonDeadlineDate ?? null,
             date: nonDeadlineDate,
             deadline,
             type: itemType,
             title: buildTitleFromSegment(hinted, itemType, cand.subjectHint),
-            time_place: extractTimePlace(cand.segment),
-            rsvp_or_pay: extractRsvpPaySnippet(cand.segment),
-            quote: snapTruncatedPrefix(cand.segment, 220, 80),
+            time_place: timePlace,
+            rsvp_or_pay: withTruncatedDeadlineHint(extractRsvpPaySnippet(cand.segment), rescueQuote, deadline, anchorToday),
+            quote: rescueQuote,
         });
     }
     const rescuedActions = rescueItems.length > 0
@@ -231,7 +258,7 @@ export function applyOnnxGateToActions(params) {
             publishedDateIso: params.options.publishedDateIso,
         }).actions.filter((a) => !isLlmNoiseAction(a))
         : [];
-    const merged = dedupeActions([...kept, ...rescuedActions]);
+    const merged = dedupeActions(mergeSameDocBirthdayAndRsvp([...kept, ...rescuedActions]), params.options.today);
     return {
         actions: merged,
         suppressedCount,

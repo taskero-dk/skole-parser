@@ -50,10 +50,18 @@ const ACTIONABLE_CALENDAR_RE = wordWrap([
   "ekskursion",
   "fagdag\\s+ud\\s+af\\s+huset",
   "ud\\s+af\\s+huset",
-  "vi\\s+tager\\s+(?:bussen|toget)",
+  "(?:vi\\s+)?tager\\s+(?:bussen|toget)",
+  "tager\\s+(?:bus|tog)\\s+til",
   "cykle\\w*\\s+rundt",
-  "besøg\\s+(?:i|på)",
+  "besøg(?:er)?\\s+(?:i|på)",
   "besøg\\s+af\\s+forældre",
+  "\\p{L}*museum",
+  "\\p{L}*museet",
+  "naturcent\\w*",
+  "naturskol\\w*",
+  "julekoncert\\w*",
+  "lucia(?:\\s*optog\\w*)?",
+  "slå(?:et|s)\\s+sammen",
   "lukket",
   "pædagogisk\\s+dag",
   "erstatningsfri\\w*",
@@ -103,13 +111,28 @@ export const CALENDAR_MEETING_RE = wordWrap([
 ]);
 
 const MERE_INFO_PLACEHOLDER_RE = ubRegExp(
-  String.raw`${UB_START}mere\s+info(?:rmation)?${UB_END}[^.!?\n]{0,40}${ubWrap("følger|kommer|tilgår|sendes")}|${ubWrap("(?:yderligere|mere)\\s+info(?:rmation)?\\s+(?:følger|kommer|tilgår|sendes)")}`,
+  `${UB_START}(?:(?:mere|nærmere|yderligere)\\s+(?:info(?:rmation)?|besked|program)|(?:endelig(?:t)?\\s+)?(?:tidspunkt|program|dato|plan)|(?:officiel\\s+)?indbydelse)${UB_END}[^.!?\\n]{0,40}${ubWrap("følger|kommer|tilgår|sendes|udsendes|meldes\\s+ud")}`,
+  "i",
+);
+
+const TENTATIVE_SAVE_DATE_RE = ubRegExp(
+  [
+    `${UB_START}foreløbig(?:t)?${UB_END}`,
+    ubWrap("(?:vi|jeg)\\s+vender\\s+tilbage"),
+    ubWrap(
+      "dato(?:en)?\\s+er\\s+(?:endnu\\s+)?ikke\\s+(?:endelig|fastlagt|sikker)",
+    ),
+    `${UB_START}sæt\\s+kryds\\s+i\\s+(?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december|kalenderen)${UB_END}[^!?\\n]{0,140}${ubWrap("(?:vi\\s+)?planlægger(?:\\s+(?:vi|klassen|skolen))?|planlægges")}`,
+  ].join("|"),
   "i",
 );
 
 const TRAILING_MERE_INFO_RE = ubRegExp(
-  String.raw`${ubWrap("(?:yderligere|nærmere|mere)\\s+info(?:rmation)?")}[^.!?\n]{0,60}$`,
-  "i",
+  [
+    String.raw`${ubWrap("(?:yderligere|nærmere|mere)\\s+(?:info(?:rmation)?|besked|program|detaljer)")}[^.!?\n]{0,60}$`,
+    String.raw`${ubWrap("(?:vi|jeg)\\s+vender\\s+tilbage")}[^.!?\n]{0,70}`,
+  ].join("|"),
+  "gi",
 );
 
 const CONCRETE_CALENDAR_PREP_RE = wordWrap([
@@ -195,9 +218,14 @@ const HVIS_NOT_POSSIBLE_RE = wordWrap([
 const HVIS_WORD_RE = wordWrap(["hvis"]);
 const MEGET_GERNE_RE = wordWrap(["meget\\s+gerne"]);
 
-/** Returns true for "mere info følger" / "mere info ... kommer" save-the-dates lacking concrete prep. */
+/** Returns true for "mere info følger" / tentative "foreløbigt" save-the-dates lacking concrete prep. */
 export function isSaveTheDateMereInfo(text: string): boolean {
-  if (!MERE_INFO_PLACEHOLDER_RE.test(text)) return false;
+  if (
+    !MERE_INFO_PLACEHOLDER_RE.test(text) &&
+    !TENTATIVE_SAVE_DATE_RE.test(text)
+  ) {
+    return false;
+  }
   const withoutPlaceholder = text
     .replace(TRAILING_MERE_INFO_RE, " ")
     .replace(MERE_INFO_PLACEHOLDER_RE, " ");
@@ -294,7 +322,7 @@ const CONDITIONAL_REASSURANCE_SOOTHING_RE = wordWrap([
 ]);
 
 const OPTIONAL_HAVE_AT_HOME_COND_RE = wordWrap([
-  "hvis\\s+(?:man|i|du|eleverne|børnene|barnet|dit\\s+barn)\\s+(?:allerede\\s+|selv\\s+)?(?:har|vil|lyst)",
+  "hvis\\s+(?:man|i|du|eleverne|børnene|barnet|dit\\s+barn)\\s+(?:allerede\\s+|selv\\s+)?(?:har(?!\\s+lyst\\s+til\\s+(?:pakkeleg|at\\s+være\\s+med))|vil)",
   "har\\s+(?:man|i|du|eleverne|børnene|barnet|dit\\s+barn)",
 ]);
 
@@ -305,7 +333,6 @@ const OPTIONAL_HOME_QUALIFIER_RE = wordWrap([
   "ekstra",
   "i\\s+forvejen",
   "liggende",
-  "lyst",
   "mulighed",
 ]);
 

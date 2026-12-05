@@ -13,3 +13,13 @@ export declare function addDaysIso(isoDate: string, days: number): string;
 export declare function diffDaysIso(aIso: string, bIso: string): number;
 /** Resolves a Danish day/month (and optional year) against the active school year around `todayIso`. */
 export declare function resolveSchoolYearDate(month: number, day: number, todayIso: string, explicitYear?: number): string | null;
+export interface MonthlyOrdinalOptions {
+    rollForwardToday?: string;
+    recurringRefToday?: string;
+}
+/** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "sidste fredag i januar"). */
+export declare function resolveMonthlyOrdinalWeekday(text: string, todayIso: string, options?: MonthlyOrdinalOptions): string | null;
+/** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden") to their next occurrence on or after `todayIso`. */
+export declare function resolveRecurringMonthlyWeekday(text: string, todayIso: string): string | null;
+/** Returns the normalized monthly ordinal weekday phrase if present (e.g. "sidste fredag i hver måned"). */
+export declare function extractMonthlyOrdinalPhrase(text: string): string | null;

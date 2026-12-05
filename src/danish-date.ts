@@ -2,9 +2,13 @@ import {
   addDaysIso,
   coerceNullString,
   diffDaysIso,
+  extractMonthlyOrdinalPhrase,
   parseIsoParts,
+  resolveMonthlyOrdinalWeekday,
+  resolveRecurringMonthlyWeekday,
   resolveSchoolYearDate,
 } from "./iso-date.ts";
+import { maskProseClockTimes } from "./ocr-place-time.ts";
 import {
   UB_END,
   UB_START,
@@ -17,9 +21,15 @@ export {
   addDaysIso,
   coerceNullString,
   diffDaysIso,
+  extractMonthlyOrdinalPhrase,
   parseIsoParts,
+  resolveMonthlyOrdinalWeekday,
+  resolveRecurringMonthlyWeekday,
   resolveSchoolYearDate,
 };
+
+export const AULA_POST_META_LINE_RE =
+  /^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s+\d{1,2}[./]\d{1,2}|i\s+(?:går|dag)\s+kl\.?\s*\d{1,2}[:.]\d{2})\s*[•·\-–]\s*til\s+/i;
 
 const DANISH_MONTHS: Record<string, number> = {
   jan: 1,
@@ -104,10 +114,14 @@ const PAST_WEEKDAY_IDIOM_GLOBAL_RE = ubRegExp(
   "gi",
 );
 const FORWARD_WEEKDAY_CUE_RE = wordWrap(
-  "(?:på|inden|senest|til)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)",
+  "(?:på|inden|senest|til|før)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)",
 );
 const MULTI_WEEKDAY_RE = wordWrap(
-  "(?:(?:på|inden|senest|til|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)",
+  "(?:(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)",
+  "gi",
+);
+const DEADLINE_SU_DOTS_RE = ubRegExp(
+  String.raw`${UB_START}s\.\s*u(?:\.|${UB_END})`,
   "gi",
 );
 const DEADLINE_ABBR_MASK_RE = ubRegExp(
@@ -115,7 +129,7 @@ const DEADLINE_ABBR_MASK_RE = ubRegExp(
   "gi",
 );
 const DEADLINE_TRIGGER_RE = ubRegExp(
-  String.raw`(?:${UB_START}(?:senest|inden|sidste\s+frist|deadline)${UB_END}|${UB_START}su(?=\s|\uE000|$))[^.!?\n]{0,75}`,
+  String.raw`(?:${UB_START}(?:senest|inden|sidste\s+frist|(?:ny|forlænget|opdateret)\s+frist|frist(?:en)?(?=\s*(?:er(?:\s+(?:forlænget|ændret|flyttet|rykket))?|:|(?:d\.?|den)\s*\d|\d{1,2}[/.]\d{1,2}|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen))|deadline)${UB_END}|${UB_START}(?:s\uE000u|su)(?=\s|\uE000|:|$)|${UB_START}komment[eé]r(?:e)?${UB_END}(?:[^.!?\n…]|\.(?!\s+[A-ZÆØÅ]|$)){0,40}${UB_START}(?:før|inden)${UB_END})[^.!?\n…]{0,75}[^\s.!?\n…]*|${UB_START}(?:d\uE000?\s*)?\d{1,2}(?:\uE000|\/)\d{1,2}(?:(?:\uE000|\/)\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)(?=\s|\uE000|:|\d|${UB_END})`,
   "gi",
 );
 
@@ -130,7 +144,7 @@ export function isNonDateDotPrefixBefore(before: string): boolean {
 }
 
 function stripClockTimes(text: string): string {
-  return text
+  return maskProseClockTimes(text)
     .replace(STRIP_KL_CLOCK_RE, " ")
     .replace(STRIP_RANGE_CLOCK_RE, " ")
     .replace(STRIP_COLON_CLOCK_RE, " ");
@@ -219,6 +233,7 @@ export function extractExplicitDates(text: string, todayIso: string): string[] {
 export interface DanishDateOptions {
   allowRollForward?: boolean;
   rollForwardToday?: string;
+  recurringRefToday?: string;
 }
 
 export function parseDanishDate(
@@ -232,6 +247,9 @@ export function parseDanishDate(
 
   const explicit = collectExplicitMatches(text, todayIso);
   if (explicit[0]) return explicit[0].iso;
+
+  const monthlyOrdinal = resolveMonthlyOrdinalWeekday(text, todayIso, options);
+  if (monthlyOrdinal) return monthlyOrdinal;
 
   const lower = text.toLowerCase();
   if (TODAY_WORD_RE.test(lower)) return todayIso;
@@ -285,12 +303,19 @@ export function parseLatestUpcomingWeekday(
   anchorToday: string,
   anchorWeekStart: string | undefined,
   rollForwardToday: string | undefined,
+  recurringRefToday?: string,
 ): string | null {
   const cleaned = text.replace(PAST_WEEKDAY_IDIOM_GLOBAL_RE, " ");
+  const monthlyOrdinal = resolveMonthlyOrdinalWeekday(cleaned, anchorToday, {
+    rollForwardToday,
+    recurringRefToday,
+  });
+  if (monthlyOrdinal) return monthlyOrdinal;
   const matches = [...cleaned.matchAll(MULTI_WEEKDAY_RE)];
   if (matches.length <= 1) {
     return parseDanishDate(cleaned, anchorToday, anchorWeekStart, {
       rollForwardToday,
+      recurringRefToday,
     });
   }
   const candidates: string[] = [];
@@ -319,6 +344,9 @@ export function extractDeadlineFromText(
 ): string | null {
   const placeholder = "\uE000";
   const masked = text
+    .replace(DEADLINE_SU_DOTS_RE, (m) =>
+      m.replace(/\./g, placeholder).replace(/\s+/g, ""),
+    )
     .replace(DEADLINE_ABBR_MASK_RE, `$1${placeholder}`)
     .replace(/(?<=\d)\.(?=\d)/g, placeholder)
     .replace(/(?<=\d)\.(?=\s|$)/g, placeholder);
@@ -334,10 +362,13 @@ export function extractDeadlineFromText(
       : (options?.allowRollForward ?? false),
     ...(rfToday ? { rollForwardToday: rfToday } : {}),
   };
+  let firstFallback: string | null = null;
   for (const m of masked.matchAll(DEADLINE_TRIGGER_RE)) {
     const restored = m[0].replaceAll(placeholder, ".");
     const parsed = parseDanishDate(restored, todayIso, weekStartIso, parseOpts);
-    if (parsed) return parsed;
+    if (!parsed) continue;
+    if (extractExplicitDates(restored, todayIso).length > 0) return parsed;
+    firstFallback ??= parsed;
   }
-  return null;
+  return firstFallback;
 }

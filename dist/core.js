@@ -1,4 +1,4 @@
-export { extractExplicitDates, groundDate, parseDanishDate, resolveSchoolYearDate, snapHallucinatedYear, } from "./danish-date.js";
+export { extractExplicitDates, extractMonthlyOrdinalPhrase, groundDate, parseDanishDate, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, snapHallucinatedYear, } from "./danish-date.js";
 export { buildSmsRsvpHref, buildTomorrowSummary, dedupeActions, mergePhotoEventAndRsvp, } from "./dedupe.js";
 export { extractHeuristicActions } from "./heuristic-extractor.js";
 export { generateIcs as buildIcsCalendar } from "./ics.js";

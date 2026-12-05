@@ -1,6 +1,8 @@
 export * from "./daily-driver.ts";
 export * from "./danish-date.ts";
 export * from "./dedupe.ts";
+export * from "./followup-reconcile.ts";
+export { isCanteenMenuPriceNoise, isHardAnchoredOnnxAction, isInstitutionalBudgetOrGovernanceNoise, isUndatedOptionalVolunteerNoise, isUsablePhotoOcrText, } from "./governance-and-ocr-guards.ts";
 export * from "./heuristic-extractor.ts";
 export * from "./ics.ts";
 export { generateIcs as buildIcsCalendar } from "./ics.ts";

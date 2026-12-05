@@ -9,6 +9,7 @@ export interface OnnxGateScore {
 export interface OnnxRescueCandidate {
     segment: string;
     inheritedDate: string | null;
+    inheritedTimeRange?: string | null;
     subjectHint?: string;
 }
 export interface OnnxGateThresholds {

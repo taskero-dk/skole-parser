@@ -3,8 +3,9 @@ const PHONE_CANDIDATE_RE = ubRegExp(String.raw `(?:\+45\s*)?(\d{2}[\s-]?\d{2}[\s
 const RSVP_PHONE_CUE_RE = wordWrap("sms|tlf\\.?|telefon(?:nummer|nr\\.?)?|mobil(?:nummer|nr\\.?)?|ring(?:e)?|skriv(?:\\s+[\\p{L}\\d]+){0,2}\\s+(?:til|på)|svar(?:\\s+udbedes|\\s+(?:til|på))|s\\.?\\s*u\\.?|tilmelding|giv(?:e)?\\s+(?:[\\p{L}\\d]+\\s+){0,2}besked|meld(?:e)?\\s+(?:[\\p{L}\\d]+\\s+){0,2}(?:tilbage|afbud|ind)");
 const SUFFIX_PHONE_CUE_RE = wordWrap("sms|tlf\\.?|telefon|mobil|ring");
 const NON_PHONE_ID_BEFORE_RE = ubRegExp(String.raw `${UB_START}(?:ordrenr|ordre|ordrenummer|faktura|fakturanr|ean|cvr|ref|referencenr|reference|konto|kontonr|reg|regnr|billetnr|kundenr|medlemsnr|id)\.?[\s:#-]*$`, "i");
-const MOBILEPAY_BOX_RE = ubRegExp(String.raw `${UB_START}mobilepay(?:\s*(?:box|boks|nr\.?))?\s*[:#-]?\s*([0-9a-z]{4,8})${UB_END}`, "i");
-const STANDALONE_BOX_RE = ubRegExp(String.raw `${UB_START}(?:box|boks)\s*(?:[:#-]\s*([0-9]{4}[a-z]{1,3}|[0-9]{5,6})|\s+([0-9]{4}[a-z]{1,3}))${UB_END}`, "i");
+const BOX_LINK_RE = String.raw `(?:[:#-]|(?:(?:er|bliver|blevet|hedder)(?:\s+(?:nu|her))?(?:\s+(?:ændret|rettet|opdateret|flyttet)\s+til)?|(?:ændret|rettet|opdateret|flyttet)\s+til)(?=\s))`;
+const MOBILEPAY_BOX_RE = ubRegExp(String.raw `${UB_START}mobilepay(?:\s*(?:box|boks|nr\.?))?(?:\s*${BOX_LINK_RE})?\s*([0-9a-z]{4,8})(?!\s*(?:,-|kr\.?|dkk))${UB_END}`, "gi");
+const STANDALONE_BOX_RE = ubRegExp(String.raw `${UB_START}(?:box|boks)\s*(?:${BOX_LINK_RE}\s*([0-9]{4}[a-z]{1,3}|[0-9]{5,6})|\s+([0-9]{4}[a-z]{1,3}))(?!\s*(?:,-|kr\.?|dkk))${UB_END}`, "gi");
 /** Extracts an 8-digit Danish phone number only when an SMS/phone/RSVP cue appears nearby. */
 export function extractDanishPhone(text) {
     for (const m of text.matchAll(PHONE_CANDIDATE_RE)) {
@@ -78,12 +79,20 @@ export function isGroundedMobilePayInSource(box, sourceText) {
     }
     return new RegExp(`(?<!\\d)${digits.split("").join("[\\s-]?")}(?!\\d)`).test(sourceText);
 }
-/** Extracts a 4-8 character alphanumeric MobilePay box number containing at least one digit. */
+/** Extracts a 4-8 character alphanumeric MobilePay box number containing at least one digit, preferring later/corrected codes. */
 export function extractMobilePayBox(text) {
-    const m = MOBILEPAY_BOX_RE.exec(text);
-    if (m?.[1] && /\d/.test(m[1]))
-        return m[1].toUpperCase();
-    const boxMatch = STANDALONE_BOX_RE.exec(text);
-    const boxCode = boxMatch?.[1] ?? boxMatch?.[2];
-    return boxCode && /\d/.test(boxCode) ? boxCode.toUpperCase() : null;
+    let best = null;
+    for (const m of text.matchAll(MOBILEPAY_BOX_RE)) {
+        if (m[1] && /\d/.test(m[1])) {
+            best = { index: m.index ?? 0, code: m[1].toUpperCase() };
+        }
+    }
+    for (const boxMatch of text.matchAll(STANDALONE_BOX_RE)) {
+        const boxCode = boxMatch[1] ?? boxMatch[2];
+        const idx = boxMatch.index ?? 0;
+        if (boxCode && /\d/.test(boxCode) && (!best || idx > best.index)) {
+            best = { index: idx, code: boxCode.toUpperCase() };
+        }
+    }
+    return best?.code ?? null;
 }

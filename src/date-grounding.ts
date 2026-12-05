@@ -7,6 +7,7 @@ import {
   parseDanishDate,
   parseIsoParts,
   parseLatestUpcomingWeekday,
+  resolveMonthlyOrdinalWeekday,
   resolveSchoolYearDate,
 } from "./danish-date.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
@@ -115,6 +116,13 @@ export function groundDate(
       return contextExplicit[0];
     }
   }
+  if (contextExplicit.length === 0) {
+    const monthlyOrdinal = resolveMonthlyOrdinalWeekday(
+      itemContextText,
+      todayIso,
+    );
+    if (monthlyOrdinal) return monthlyOrdinal;
+  }
 
   if (emittedIso) {
     let mentionedDows = new Set<number>();
@@ -159,6 +167,7 @@ export function groundDate(
     if (
       emittedIso === todayIso &&
       mentionedDows.size === 0 &&
+      !contextExplicit.includes(emittedIso) &&
       !TODAY_WORD_RE.test(itemContextText)
     ) {
       const rfToday =

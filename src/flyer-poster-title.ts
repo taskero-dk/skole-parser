@@ -1,14 +1,16 @@
 import { isBarePhotoHeaderLine } from "./noise-filters.ts";
 import { isAllCapsHeading, normalizePosterCase } from "./ocr-clean.ts";
+import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
+import type { RawLlmItem } from "./types.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 export const INVITATION_FLYER_CUE_RE = wordWrap(
-  "inviterer(?:\\s+til)?|invitation|velkommen\\s+til|f[øo]dselsdag|foedselsdag|julehygge|juleklip\\w*|julefrokost|skolefest|klassefest|sommerfest|forældrefest|forældrekaffe|bedsteforældredag|lucia(?:optog)?|fastelavn|fællesspisning",
+  "inviterer(?:\\s+til)?|invitation|velkommen\\s+til|f[øo]dselsdag|foedselsdag|julehygge|juleklip\\w*|julefrokost|julemarked\\w*|adventshygge\\w*|vinterfest\\w*|nytårsopstart\\w*|klassearrangement\\w*|skolefest|klassefest|sommerfest|forældrefest|forældrekaffe|bedsteforældredag|lucia(?:optog)?|fastelavn|fællesspisning",
 );
 const MONTH_NAME_ALT =
   "januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec";
 const DATE_TIME_PLACE_LINE_RE = ubRegExp(
-  String.raw`^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag)${UB_END}(?:\s+(?:den|d\.?))?(?:\s*\||(?:\s+\d{1,2}(?:[/.]\d{1,2}|\.?\s+(?:${MONTH_NAME_ALT})))|$)|(?:d\.?\s*\d{1,2}(?:[/.]\d{1,2}|\.?\s+(?:${MONTH_NAME_ALT}))|dato\s*:|kl\.?\s*\d|mødested\s*:|sted\s*:|adresse\s*:|lokation\s*:|su\.?${UB_END}|svar\s+udbedes${UB_END}|[-*•]\s+|(?:[Ii]|[Pp]å)\s+(?:klassen|skolegården|aulaen|gymnastiksalen|svømmehallen|biblioteket|børnehaven|vuggestuen|SFO'?en|hallen|kantinen|bevægelsesrummet)${UB_END})|^(?:[A-ZÆØÅa-zæøå]+(?:vej|gade|toft|vænge|bakke|park|plads|torv|all[eé]|stræde|sti)\w*\s+\d+))`,
+  String.raw`^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag)${UB_END}(?:\s+(?:den|d\.?))?(?:\s*\||(?:\s+\d{1,2}(?:[/.]\d{1,2}|\.?\s+(?:${MONTH_NAME_ALT})))|$)|(?:d\.?\s*\d{1,2}(?:[/.]\d{1,2}|\.?\s+(?:${MONTH_NAME_ALT}))|dato\s*:|kl\.?\s*\d|mødested\s*:|sted\s*:|adresse\s*:|lokation\s*:|s\.?\s*u\.?${UB_END}|svar\s+udbedes${UB_END}|[-*•]\s+|(?:[Ii]|[Pp]å)\s+(?:klassen|skolegården|aulaen|gymnastiksalen|svømmehallen|skøjtehallen|skøjtebanen|ishallen|biblioteket|børnehaven|vuggestuen|SFO'?en|hallen|kantinen|bevægelsesrummet)${UB_END})|^(?:[A-ZÆØÅa-zæøå]+(?:vej|gade|toft|vænge|bakke|park|plads|torv|all[eé]|stræde|sti)\w*\s+\d+))`,
   "i",
 );
 const BODY_SENTENCE_START_RE = ubRegExp(
@@ -22,7 +24,7 @@ const SIGN_OFF_LINE_RE = ubRegExp(
 const DANGLING_LINE_END_RE =
   /(?:^|\s)(?:til|for|af|med|og|eller|i|på|hos|om|fra|ved|en|et|den|det|de|min|mit|mine|din|dit|jeres|vores|deres)$/i;
 const BRING_HINT_RE = ubRegExp(
-  String.raw`${UB_START}(?:alle\s+(?:bedes|skal)\s+medbring(?:e)?|medbring(?:e)?(?:\s+gerne)?|husk\s+(?:at\s+)?medbring(?:e)?)\s+(?:(?:deres|jeres|din|dit)\s+)?([^.!?\n–—-]+?)(?=\s*(?:[-–—]|\.|!|\?|$|${UB_START}vi\s+(?:har|sørger|serverer)${UB_END}|${UB_START}der\s+er${UB_END}))`,
+  String.raw`${UB_START}(?:alle\s+(?:bedes|skal)\s+medbring(?:e)?|medbring(?:e)?(?:\s+(?:gerne|da|evt\.?|blot))?|husk\s+(?:at\s+)?medbring(?:e)?)\s+(?:(?:deres|jeres|din|dit)\s+)?([^.!?\n–—-]+?)(?=\s*(?:[-–—]|\.|!|\?|$|${UB_START}som\s+|${UB_START}til\s+(?:maks\.?|max\.?|højst|op\s+til|ca\.?|omkring|mellem|\d)|${UB_START}vi\s+(?:har|sørger|serverer)${UB_END}|${UB_START}der\s+er${UB_END}))`,
   "gi",
 );
 const NEG_BEFORE_BRING_RE = wordWrap(
@@ -161,7 +163,7 @@ export function extractAllCapsPosterMedbringTitle(
 
 /** Joins soft OCR line wraps inside invitation headlines and sentences while keeping field/date breaks intact. */
 export function joinSoftPosterLineWraps(text: string): string {
-  const lines = text
+  const lines = normalizeSalutationKerning(text)
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -197,11 +199,20 @@ function extractBringHint(joinedText: string): string | null {
   for (const m of joinedText.matchAll(BRING_HINT_RE)) {
     const idx = m.index ?? 0;
     const before = joinedText.slice(Math.max(0, idx - 24), idx);
+    const beforeLong = joinedText.slice(Math.max(0, idx - 48), idx);
     const item = (m[1] ?? "").replace(/\s+/g, " ").trim();
     if (!item || item.length < 3 || item.length > 36) continue;
     if (NEG_BEFORE_BRING_RE.test(before) || NON_ITEM_BRING_RE.test(item))
       continue;
-    return item.charAt(0).toLowerCase() + item.slice(1);
+    const lowerItem = item.charAt(0).toLowerCase() + item.slice(1);
+    if (
+      /pakkeleg/i.test(beforeLong) &&
+      !/pakkeleg/i.test(lowerItem) &&
+      lowerItem.length <= 20
+    ) {
+      return `${lowerItem} til pakkeleg`;
+    }
+    return lowerItem;
   }
   return null;
 }
@@ -267,4 +278,24 @@ export function buildInvitationPosterTitle(
     return snapTitle(`${headline} – medbring ${bringHint}`, 60);
   }
   return snapTitle(headline, 60);
+}
+
+/** Drops undated, dataless items that merely echo the subject/title line when stronger items exist. */
+export function filterSubjectHintEchoItems(
+  items: RawLlmItem[],
+  subjectHint?: string,
+): RawLlmItem[] {
+  const hintKey = subjectHint?.trim().toLowerCase();
+  if (!hintKey || items.length <= 1) return items;
+  const nonEcho = items.filter(
+    (item) =>
+      !(
+        item.date === null &&
+        item.deadline === null &&
+        item.time_place === null &&
+        item.rsvp_or_pay === null &&
+        item.quote?.trim().toLowerCase() === hintKey
+      ),
+  );
+  return nonEcho.length > 0 ? nonEcho : items;
 }

@@ -6,5 +6,5 @@ export declare function isGroundedRsvpPhoneInSource(phone: string, sourceText: s
 export declare function isGroundedAmountInSource(amount: number, sourceText: string): boolean;
 /** Verifies a MobilePay box code or its digit sequence appears in `sourceText`. */
 export declare function isGroundedMobilePayInSource(box: string, sourceText: string): boolean;
-/** Extracts a 4-8 character alphanumeric MobilePay box number containing at least one digit. */
+/** Extracts a 4-8 character alphanumeric MobilePay box number containing at least one digit, preferring later/corrected codes. */
 export declare function extractMobilePayBox(text: string): string | null;

@@ -1,6 +1,8 @@
-import { addDaysIso, coerceNullString, diffDaysIso, parseIsoParts, resolveSchoolYearDate, } from "./iso-date.js";
+import { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, } from "./iso-date.js";
+import { maskProseClockTimes } from "./ocr-place-time.js";
 import { UB_END, UB_START, ubRegExp, ubWrap, wordWrap, } from "./unicode-boundary.js";
-export { addDaysIso, coerceNullString, diffDaysIso, parseIsoParts, resolveSchoolYearDate, };
+export { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, };
+export const AULA_POST_META_LINE_RE = /^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s+\d{1,2}[./]\d{1,2}|i\s+(?:går|dag)\s+kl\.?\s*\d{1,2}[:.]\d{2})\s*[•·\-–]\s*til\s+/i;
 const DANISH_MONTHS = {
     jan: 1,
     januar: 1,
@@ -52,10 +54,11 @@ const WEEKDAY_WORD_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|lørdag|l
 const NEXT_WORD_RE = wordWrap("næste");
 const PAST_WEEKDAY_IDIOM_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "i");
 const PAST_WEEKDAY_IDIOM_GLOBAL_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "gi");
-const FORWARD_WEEKDAY_CUE_RE = wordWrap("(?:på|inden|senest|til)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)");
-const MULTI_WEEKDAY_RE = wordWrap("(?:(?:på|inden|senest|til|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
+const FORWARD_WEEKDAY_CUE_RE = wordWrap("(?:på|inden|senest|til|før)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)");
+const MULTI_WEEKDAY_RE = wordWrap("(?:(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
+const DEADLINE_SU_DOTS_RE = ubRegExp(String.raw `${UB_START}s\.\s*u(?:\.|${UB_END})`, "gi");
 const DEADLINE_ABBR_MASK_RE = ubRegExp(String.raw `${UB_START}(su|d|kl|nr)\.`, "gi");
-const DEADLINE_TRIGGER_RE = ubRegExp(String.raw `(?:${UB_START}(?:senest|inden|sidste\s+frist|deadline)${UB_END}|${UB_START}su(?=\s|\uE000|$))[^.!?\n]{0,75}`, "gi");
+const DEADLINE_TRIGGER_RE = ubRegExp(String.raw `(?:${UB_START}(?:senest|inden|sidste\s+frist|(?:ny|forlænget|opdateret)\s+frist|frist(?:en)?(?=\s*(?:er(?:\s+(?:forlænget|ændret|flyttet|rykket))?|:|(?:d\.?|den)\s*\d|\d{1,2}[/.]\d{1,2}|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen))|deadline)${UB_END}|${UB_START}(?:s\uE000u|su)(?=\s|\uE000|:|$)|${UB_START}komment[eé]r(?:e)?${UB_END}(?:[^.!?\n…]|\.(?!\s+[A-ZÆØÅ]|$)){0,40}${UB_START}(?:før|inden)${UB_END})[^.!?\n…]{0,75}[^\s.!?\n…]*|${UB_START}(?:d\uE000?\s*)?\d{1,2}(?:\uE000|\/)\d{1,2}(?:(?:\uE000|\/)\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)(?=\s|\uE000|:|\d|${UB_END})`, "gi");
 /** Returns true when text immediately following a `N/M` slash token indicates a fraction, grade, or speed unit rather than a date. */
 export function isNonDateSlashUnitAfter(after) {
     return SLASH_UNIT_AFTER_RE.test(after);
@@ -65,7 +68,7 @@ export function isNonDateDotPrefixBefore(before) {
     return DOT_PREFIX_BEFORE_RE.test(before);
 }
 function stripClockTimes(text) {
-    return text
+    return maskProseClockTimes(text)
         .replace(STRIP_KL_CLOCK_RE, " ")
         .replace(STRIP_RANGE_CLOCK_RE, " ")
         .replace(STRIP_COLON_CLOCK_RE, " ");
@@ -144,6 +147,9 @@ export function parseDanishDate(raw, todayIso, weekStartIso, options) {
     const explicit = collectExplicitMatches(text, todayIso);
     if (explicit[0])
         return explicit[0].iso;
+    const monthlyOrdinal = resolveMonthlyOrdinalWeekday(text, todayIso, options);
+    if (monthlyOrdinal)
+        return monthlyOrdinal;
     const lower = text.toLowerCase();
     if (TODAY_WORD_RE.test(lower))
         return todayIso;
@@ -183,12 +189,19 @@ export function parseDanishDate(raw, todayIso, weekStartIso, options) {
  * Resolves multi-weekday Danish sentences (e.g. "byttet rundt tirsdag og torsdag,
  * husk biblioteksbøger torsdag") to the upcoming weekday when `rollForwardToday` applies.
  */
-export function parseLatestUpcomingWeekday(text, anchorToday, anchorWeekStart, rollForwardToday) {
+export function parseLatestUpcomingWeekday(text, anchorToday, anchorWeekStart, rollForwardToday, recurringRefToday) {
     const cleaned = text.replace(PAST_WEEKDAY_IDIOM_GLOBAL_RE, " ");
+    const monthlyOrdinal = resolveMonthlyOrdinalWeekday(cleaned, anchorToday, {
+        rollForwardToday,
+        recurringRefToday,
+    });
+    if (monthlyOrdinal)
+        return monthlyOrdinal;
     const matches = [...cleaned.matchAll(MULTI_WEEKDAY_RE)];
     if (matches.length <= 1) {
         return parseDanishDate(cleaned, anchorToday, anchorWeekStart, {
             rollForwardToday,
+            recurringRefToday,
         });
     }
     const candidates = [];
@@ -214,6 +227,7 @@ export { groundDate, snapHallucinatedYear } from "./date-grounding.js";
 export function extractDeadlineFromText(text, todayIso, weekStartIso, options) {
     const placeholder = "\uE000";
     const masked = text
+        .replace(DEADLINE_SU_DOTS_RE, (m) => m.replace(/\./g, placeholder).replace(/\s+/g, ""))
         .replace(DEADLINE_ABBR_MASK_RE, `$1${placeholder}`)
         .replace(/(?<=\d)\.(?=\d)/g, placeholder)
         .replace(/(?<=\d)\.(?=\s|$)/g, placeholder);
@@ -229,11 +243,15 @@ export function extractDeadlineFromText(text, todayIso, weekStartIso, options) {
             : (options?.allowRollForward ?? false),
         ...(rfToday ? { rollForwardToday: rfToday } : {}),
     };
+    let firstFallback = null;
     for (const m of masked.matchAll(DEADLINE_TRIGGER_RE)) {
         const restored = m[0].replaceAll(placeholder, ".");
         const parsed = parseDanishDate(restored, todayIso, weekStartIso, parseOpts);
-        if (parsed)
+        if (!parsed)
+            continue;
+        if (extractExplicitDates(restored, todayIso).length > 0)
             return parsed;
+        firstFallback ??= parsed;
     }
-    return null;
+    return firstFallback;
 }

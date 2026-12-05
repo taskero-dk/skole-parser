@@ -1,3 +1,4 @@
+import { fixDanishOcrDiacritics } from "./ocr-danish-repair.ts";
 import {
   extractPlaceFromText,
   findTimeExpressionWithGuard,
@@ -207,7 +208,7 @@ function fixOcrTimes(text: string): string {
 }
 
 function fixPosterDigitSwaps(text: string): string {
-  return text
+  return fixDanishOcrDiacritics(text)
     .replace(POSTER_JULE_UPPER_RE, "J$1")
     .replace(POSTER_JULE_LOWER_RE, "j$1")
     .replace(

@@ -1,7 +1,8 @@
 import { extractDanishPhone, extractMobilePayBox, } from "./contact-extractors.js";
 import { coerceNullString, extractDeadlineFromText, extractExplicitDates, groundDate, parseDanishDate, snapHallucinatedYear, } from "./danish-date.js";
 import { extractSingleSubjectEventDate } from "./date-grounding.js";
-import { buildSmsRsvpHref, dedupeActions, mergePhotoEventAndRsvp, } from "./dedupe.js";
+import { buildSmsRsvpHref, dedupeActions, mergePhotoEventAndRsvp, mergeSameDocBirthdayAndRsvp, } from "./dedupe.js";
+import { extractNonDeadlineEventDates } from "./flyer-helpers.js";
 import { stripLeadingEmojiAndInviteBoilerplate } from "./flyer-poster-title.js";
 import { classifyItemType, LEAD_DAYS_BY_TYPE } from "./item-classifier.js";
 import { parseLlmResponse } from "./llm-json.js";
@@ -53,7 +54,10 @@ function maxIsoDate(a, b) {
 export function normalizeExtractedItem(item, options, context) {
     const source = options.source ?? "prose";
     const rawTitle = coerceNullString(item.title) ?? "Skole-opgave";
-    const title = stripLeadingEmojiAndInviteBoilerplate(rawTitle) || rawTitle;
+    const strippedTitle = stripLeadingEmojiAndInviteBoilerplate(rawTitle) || rawTitle;
+    const title = !/^https?:\/\//i.test(strippedTitle) && /^[a-zæøå]/.test(strippedTitle)
+        ? strippedTitle.charAt(0).toUpperCase() + strippedTitle.slice(1)
+        : strippedTitle;
     const quote = coerceNullString(item.quote) ?? coerceNullString(item.prep_note) ?? title;
     const rsvpOrPay = coerceNullString(item.rsvp_or_pay) ??
         coerceNullString(item.payment_or_rsvp);
@@ -61,6 +65,9 @@ export function normalizeExtractedItem(item, options, context) {
     const timePlace = sanitizeLlmTimePlace(rawTimePlace, Boolean(rawTimePlace &&
         extractExplicitDates(rawTimePlace, options.today).length > 0));
     const dateText = coerceNullString(item.date_text);
+    const sourceFieldsText = [quote, rsvpOrPay, timePlace]
+        .filter(Boolean)
+        .join("\n");
     const itemText = [title, quote, rsvpOrPay, timePlace]
         .filter(Boolean)
         .join(" ");
@@ -71,8 +78,16 @@ export function normalizeExtractedItem(item, options, context) {
         ? { rollForwardToday: undefined, allowRollForward: false }
         : undefined;
     const dlRaw = snapHallucinatedYear(parseDanishDate(item.deadline, options.today, options.weekStartIso), itemText, options.today);
-    const dlText = extractDeadlineFromText(itemText, options.today, options.weekStartIso, dlOpts);
+    const dlText = extractDeadlineFromText(sourceFieldsText, options.today, options.weekStartIso, dlOpts) ??
+        extractDeadlineFromText(title, options.today, options.weekStartIso, dlOpts);
+    const explicitInSourceFields = extractExplicitDates(sourceFieldsText, options.today);
+    const truncatedWeekdayEchoToday = dlText === options.today &&
+        dlRaw !== null &&
+        dlRaw !== options.today &&
+        quote.trimEnd().endsWith("…") &&
+        !explicitInSourceFields.includes(dlText);
     const deadline = dlText !== null &&
+        !truncatedWeekdayEchoToday &&
         (dlRaw === null || dlRaw === options.today || dlRaw !== dlText)
         ? dlText
         : (dlRaw ?? dlText);
@@ -111,6 +126,14 @@ export function normalizeExtractedItem(item, options, context) {
     let date = isDlOnly
         ? null
         : groundDate(item.date, dateText, contextForDate, options.today, options.weekStartIso);
+    if (deadline !== null && date === deadline) {
+        const altDate = extractNonDeadlineEventDates(itemText, options.today).find((d) => d !== deadline) ??
+            extractExplicitDates(itemText, options.today).find((d) => d !== deadline) ??
+            (context.singleItem && context.fallbackOcrText
+                ? extractNonDeadlineEventDates(context.fallbackOcrText, options.today).find((d) => d !== deadline)
+                : undefined);
+        date = altDate ?? null;
+    }
     if (date === null && deadline === null && options.subjectHint) {
         date = extractSingleSubjectEventDate(options.subjectHint, options.publishedDateIso ?? options.today);
     }
@@ -180,7 +203,8 @@ export function normalizeLlmOutput(rawResponse, options) {
             normalized.push(action);
     }
     const afterPhotoMerge = source === "photo" ? mergePhotoEventAndRsvp(normalized) : normalized;
-    const deduped = dedupeActions(afterPhotoMerge);
+    const afterBdayMerge = mergeSameDocBirthdayAndRsvp(afterPhotoMerge);
+    const deduped = dedupeActions(afterBdayMerge, options.today);
     const result = {
         actions: deduped,
         ocrText: parsed.ocrText,

@@ -1,13 +1,14 @@
 import { isWithinCalendarHorizon } from "./calendar-noise.ts";
 import { parseDanishDate, resolveSchoolYearDate } from "./danish-date.ts";
 import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./noise-filters.ts";
+import { decolumnizePdfLayout } from "./pdf-layout-normalize.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
 import { hasProseEventOrClosureCue } from "./standing-rule-guard.ts";
 import type { CalendarEntry, PreprocessResult, TextChunk } from "./types.ts";
 import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.ts";
 
 const ACTION_PRESERVE_RE = ubRegExp(
-  String.raw`(?:deadline|månedsopgave|medbring|vinkelmåler|tegnetrekant|en\s+passer|passer\s+(?:og|til)|lineal|chromebook|oplader|genbrugsmaterialer|aflyst|ingen\s+(?:idræt|svøm\w*|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*|bio(?:graf\w*)?)|svøm|badetøj|udeskole|lukket|kantine|skolebod|forældremøde|koncert|${UB_START}tur${UB_END}|udflugt|ekskursion|lejrskole|fagdag\s+ud\s+af\s+huset|vi\s+tager\s+(?:bussen|toget)|cykle\w*\s+rundt|gå-?selv|juleklippedag|bibliotek|mini-?bib|konservesglas|guf|krus|skriv(?:e)?\s+(?:meget\s+)?(?:gerne\s+)?(?:[\p{L}\d]+\s+){0,2}til\s+(?:os|mig|lærer)|mobilepay|tilmelding|aflevering|skole-hjem|biograf\w*|bio-?tur\w*|${UB_START}(?:i|til|på)\s+bio${UB_END})`,
+  String.raw`(?:deadline|månedsopgave|medbring|vinkelmåler|tegnetrekant|en\s+passer|passer\s+(?:og|til)|lineal|chromebook|oplader|genbrugsmaterialer|aflyst|ingen\s+(?:idræt|svøm\w*|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*|bio(?:graf\w*)?)|svøm|badetøj|udeskole|lukket|kantine|skolebod|forældremøde|koncert|${UB_START}tur${UB_END}|udflugt|ekskursion|lejrskole|fagdag\s+ud\s+af\s+huset|ud\s+af\s+huset|skøjtehal\w*|skøjtebane\w*|ishal\w*|vi\s+tager\s+(?:bussen|toget)|cykle\w*\s+rundt|gå-?selv|juleklippedag|bibliotek|mini-?bib|konservesglas|guf|krus|skriv(?:e)?\s+(?:meget\s+)?(?:gerne\s+)?(?:[\p{L}\d]+\s+){0,2}til\s+(?:os|mig|lærer)|mobilepay|tilmelding|aflevering|skole-hjem|biograf\w*|bio-?tur\w*|${UB_START}(?:i|til|på)\s+bio${UB_END})`,
   "i",
 );
 
@@ -282,7 +283,7 @@ export function prepareTextChunks(
     (options.child ? `${options.child} ugebrev` : "Aula-tekst");
 
   const { entries: calendarEntries, remainingText } = extractStructuredCalendar(
-    rawText,
+    decolumnizePdfLayout(rawText),
     options.today,
     options.child,
   );

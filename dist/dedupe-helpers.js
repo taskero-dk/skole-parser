@@ -94,7 +94,7 @@ export function stemDanishWord(word) {
     }
     return w;
 }
-function extractStemsFromText(raw) {
+export function extractStemsFromText(raw) {
     const out = new Set();
     for (const token of raw.split(/\s+/)) {
         const clean = token.toLowerCase().replace(/[^a-zæøå0-9]/g, "");

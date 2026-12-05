@@ -1,6 +1,8 @@
 export * from "./daily-driver.js";
 export * from "./danish-date.js";
 export * from "./dedupe.js";
+export * from "./followup-reconcile.js";
+export { isCanteenMenuPriceNoise, isHardAnchoredOnnxAction, isInstitutionalBudgetOrGovernanceNoise, isUndatedOptionalVolunteerNoise, isUsablePhotoOcrText, } from "./governance-and-ocr-guards.js";
 export * from "./heuristic-extractor.js";
 export * from "./ics.js";
 export { generateIcs as buildIcsCalendar } from "./ics.js";

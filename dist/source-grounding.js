@@ -3,6 +3,8 @@ import { isGroundedAmountInSource, isGroundedMobilePayInSource, isGroundedRsvpPh
 import { addDaysIso, extractExplicitDates, parseIsoParts, } from "./danish-date.js";
 import { stemDanishWord } from "./dedupe-helpers.js";
 import { splitSentencesPreservingDanish } from "./flyer-helpers.js";
+import { isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, } from "./governance-and-ocr-guards.js";
+import { stripAulaCommentHeaders } from "./heuristic-segment-flow.js";
 import { isProceedsToClassFundOnly, stripGiftBudgetCaps, } from "./noise-recap-guards.js";
 import { isPromptSchemaEcho } from "./ocr-place-time.js";
 import { snapTruncatedPrefix } from "./segment-helpers.js";
@@ -10,7 +12,7 @@ import { isBioExcursionText } from "./skema-rules.js";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const WEEKDAYS = "søndag,mandag,tirsdag,onsdag,torsdag,fredag,lørdag".split(",");
 const STOPWORDS = new Set("ikke skal alle meget gerne eller hvis efter inden senest denne dette disse deres vores jeres bliver have være kommer mere igen også hele bare fordi mens uden under mellem gennem omkring allerede alligevel kære husk mandag tirsdag onsdag torsdag fredag lørdag søndag".split(" "));
-const DIRECT_PAYMENT_CUE_RE = ubRegExp(String.raw `${UB_START}(?:(?:ind|egen|tilbage)?betal\p{L}*|mobilepay|(?:box|boks)\s*[:#-]?\s*\d{4}[a-z]{0,3}|kr\.?|kroner|kontingent\p{L}*|udgift\p{L}*|opkræv\p{L}*|beløb\p{L}*|billet\p{L}*|pris\p{L}*|dkk)${UB_END}|\d\s*(?:,-|kr\.?|dkk)${UB_END}`, "i");
+const DIRECT_PAYMENT_CUE_RE = ubRegExp(String.raw `${UB_START}(?:(?:ind|egen|tilbage)?betal\p{L}*|mobilepay|(?:box|boks)\s*(?:[:#-]\s*|(?:(?:er|bliver|blevet|hedder)(?:\s+(?:ændret|rettet|opdateret|flyttet)\s+til)?|(?:ændret|rettet|opdateret|flyttet)\s+til)\s+)?\d{4}[a-z]{0,3}|kr\.?|kroner|kontingent\p{L}*|udgift\p{L}*|opkræv\p{L}*|beløb\p{L}*|billet\p{L}*|pris\p{L}*|dkk)${UB_END}|\d\s*(?:,-|kr\.?|dkk)${UB_END}`, "i");
 const KLASSEKASSE_SOURCE_RE = ubRegExp(String.raw `${UB_START}klassekasse\p{L}*${UB_END}`, "i");
 const REL_TODAY_RE = wordWrap("i\\s+dag|dagens");
 const REL_TOMORROW_RE = wordWrap("i\\s+morgen");
@@ -76,6 +78,10 @@ function pickBestSentence(action, src, today) {
 }
 /** Returns true when `sourceText` contains any actionable payment or price cue (excluding proceeds-only klassekasse). */
 export function hasPaymentCueInSource(sourceText) {
+    if (isInstitutionalBudgetOrGovernanceNoise(sourceText) ||
+        isCanteenMenuPriceNoise(sourceText)) {
+        return false;
+    }
     if (DIRECT_PAYMENT_CUE_RE.test(stripGiftBudgetCaps(sourceText)))
         return true;
     return (KLASSEKASSE_SOURCE_RE.test(sourceText) &&
@@ -85,6 +91,10 @@ export function hasPaymentCueInSource(sourceText) {
 export function groundExtractedActionWithSource(action, sourceText, todayIso) {
     if (isPromptSchemaEcho(action.title))
         return null;
+    if (isInstitutionalBudgetOrGovernanceNoise(`${action.title} ${action.quote}`) ||
+        isInstitutionalBudgetOrGovernanceNoise(sourceText)) {
+        return null;
+    }
     let { deadline, timePlace, amountDkk, mobilePayBox, rsvpPhone, smsRsvpHref, quote, } = action;
     if (timePlace && isPromptSchemaEcho(timePlace))
         timePlace = null;
@@ -106,10 +116,11 @@ export function groundExtractedActionWithSource(action, sourceText, todayIso) {
         rsvpPhone = null;
         smsRsvpHref = null;
     }
-    const srcExp = extractExplicitDates(sourceText, todayIso);
-    const hasExplicitTodayInSource = sourceText.includes(todayIso) ||
+    const srcForDates = stripAulaCommentHeaders(sourceText);
+    const srcExp = extractExplicitDates(srcForDates, todayIso);
+    const hasExplicitTodayInSource = srcForDates.includes(todayIso) ||
         srcExp.includes(todayIso) ||
-        REL_TODAY_RE.test(sourceText);
+        REL_TODAY_RE.test(srcForDates);
     if (deadline === todayIso &&
         !DEADLINE_CUE_IN_SOURCE_RE.test(sourceText) &&
         !hasExplicitTodayInSource) {
@@ -119,8 +130,8 @@ export function groundExtractedActionWithSource(action, sourceText, todayIso) {
     const titleKeys = stemSet(action.title, 4, true);
     const hasTitleOverlap = [...titleKeys].some((k) => srcKeys.has(k));
     const hasContent = [...stemSet(`${action.title} ${quote}`, 4, true)].some((k) => srcKeys.has(k));
-    const hasDate = dateInSource(action.date, sourceText, srcExp, todayIso) ||
-        dateInSource(deadline, sourceText, srcExp, todayIso);
+    const hasDate = dateInSource(action.date, srcForDates, srcExp, todayIso) ||
+        dateInSource(deadline, srcForDates, srcExp, todayIso);
     if (!hasContent && !hasDate)
         return null;
     if (!hasDate && titleKeys.size > 0 && !hasTitleOverlap)

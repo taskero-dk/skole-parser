@@ -1,10 +1,11 @@
 import { isWithinCalendarHorizon } from "./calendar-noise.js";
 import { parseDanishDate, resolveSchoolYearDate } from "./danish-date.js";
 import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./noise-filters.js";
+import { decolumnizePdfLayout } from "./pdf-layout-normalize.js";
 import { isBioExcursionText } from "./skema-rules.js";
 import { hasProseEventOrClosureCue } from "./standing-rule-guard.js";
 import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.js";
-const ACTION_PRESERVE_RE = ubRegExp(String.raw `(?:deadline|månedsopgave|medbring|vinkelmåler|tegnetrekant|en\s+passer|passer\s+(?:og|til)|lineal|chromebook|oplader|genbrugsmaterialer|aflyst|ingen\s+(?:idræt|svøm\w*|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*|bio(?:graf\w*)?)|svøm|badetøj|udeskole|lukket|kantine|skolebod|forældremøde|koncert|${UB_START}tur${UB_END}|udflugt|ekskursion|lejrskole|fagdag\s+ud\s+af\s+huset|vi\s+tager\s+(?:bussen|toget)|cykle\w*\s+rundt|gå-?selv|juleklippedag|bibliotek|mini-?bib|konservesglas|guf|krus|skriv(?:e)?\s+(?:meget\s+)?(?:gerne\s+)?(?:[\p{L}\d]+\s+){0,2}til\s+(?:os|mig|lærer)|mobilepay|tilmelding|aflevering|skole-hjem|biograf\w*|bio-?tur\w*|${UB_START}(?:i|til|på)\s+bio${UB_END})`, "i");
+const ACTION_PRESERVE_RE = ubRegExp(String.raw `(?:deadline|månedsopgave|medbring|vinkelmåler|tegnetrekant|en\s+passer|passer\s+(?:og|til)|lineal|chromebook|oplader|genbrugsmaterialer|aflyst|ingen\s+(?:idræt|svøm\w*|gymnastik|udeskole|bibliotek\w*|mini-?bib\w*|bio(?:graf\w*)?)|svøm|badetøj|udeskole|lukket|kantine|skolebod|forældremøde|koncert|${UB_START}tur${UB_END}|udflugt|ekskursion|lejrskole|fagdag\s+ud\s+af\s+huset|ud\s+af\s+huset|skøjtehal\w*|skøjtebane\w*|ishal\w*|vi\s+tager\s+(?:bussen|toget)|cykle\w*\s+rundt|gå-?selv|juleklippedag|bibliotek|mini-?bib|konservesglas|guf|krus|skriv(?:e)?\s+(?:meget\s+)?(?:gerne\s+)?(?:[\p{L}\d]+\s+){0,2}til\s+(?:os|mig|lærer)|mobilepay|tilmelding|aflevering|skole-hjem|biograf\w*|bio-?tur\w*|${UB_START}(?:i|til|på)\s+bio${UB_END})`, "i");
 const TIMETABLE_SLOT_RE = ubRegExp(String.raw `^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}${UB_END}`, "");
 const ROUTINE_LINE_RE = /^\s*(?:[-•*]\s*)?(?:10['’,]?er\s+mad|12['’,]?er\s+mad|stille\s+morgen.*|sfo\s+madpakke|vælg\s+selv.*|frikvarter|spisepause)\s*$/i;
 const BARE_TIMETABLE_SUBJECT_RE = /^\s*(?:[-•*]\s*)?(?:dansk|matematik|engelsk|historie|musik|billedkunst|natur\/?teknologi|kristendom(?:skundskab)?|tysk|fransk|samfundsfag|biologi|geografi|fysik\/?kemi|madkundskab|håndværk\s+og\s+design|fagdag|værksteder|sfo|mini\s*sfo(?:\s+med\s+[^\n]{1,30})?|børnehaveklassen|usu|trivsel(?:\/tirsdag\s+på\s+tværs)?|tirsdag\s+på\s+tværs|stationsundervisning|bevægelse\w*|bevægelsesbånd\w*|bevægelsesrum\w*|motion\w*|sport|lærer\s*:[^\n]{1,40})\s*\.?\s*$/i;
@@ -214,7 +215,7 @@ export function prepareTextChunks(rawText, options) {
     const kind = options.kind ?? "prose";
     const label = options.label ??
         (options.child ? `${options.child} ugebrev` : "Aula-tekst");
-    const { entries: calendarEntries, remainingText } = extractStructuredCalendar(rawText, options.today, options.child);
+    const { entries: calendarEntries, remainingText } = extractStructuredCalendar(decolumnizePdfLayout(rawText), options.today, options.child);
     const stripped = stripTimetableBoilerplate(remainingText);
     const { body, publishedDate } = stripPublishedMetadata(stripped);
     if (!body) {

@@ -1,8 +1,11 @@
 export {
   type DanishDateOptions,
   extractExplicitDates,
+  extractMonthlyOrdinalPhrase,
   groundDate,
   parseDanishDate,
+  resolveMonthlyOrdinalWeekday,
+  resolveRecurringMonthlyWeekday,
   resolveSchoolYearDate,
   snapHallucinatedYear,
 } from "./danish-date.ts";

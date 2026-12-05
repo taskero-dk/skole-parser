@@ -1,9 +1,12 @@
 import { diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
 import { dedupeActions } from "./dedupe.js";
-import { coalesceParagraphs, INVITATION_FLYER_CUE_RE, isSingleCohesiveInvitationFlyer, SIGN_OFF_PARA_RE, } from "./flyer-helpers.js";
-import { advanceSegmentDateState, filterRecapTitleEchoes, isBringContinuation, isDeadlineContinuation, mondayOfDateIso, } from "./heuristic-segment-flow.js";
-import { hasNonFundActionCue, isActionableCalendarEntry, isBarePhotoHeaderLine, isNoiseSegment, isProceedsToClassFundOnly, MENU_DOC_RE, MENU_SHOP_ONLY_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
-import { normalizeOcrText } from "./ocr-clean.js";
+import { coalesceParagraphs, extractNonDeadlineEventDates, INVITATION_FLYER_CUE_RE, isSingleCohesiveInvitationFlyer, } from "./flyer-helpers.js";
+import { filterSubjectHintEchoItems } from "./flyer-poster-title.js";
+import { stripBarePhotoHeaderLines } from "./governance-and-ocr-guards.js";
+import { advanceSegmentDateState, filterRecapTitleEchoes, isCohesiveBirthdayDocument, mergeBlockContinuations, mondayOfDateIso, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
+import { hasNonFundActionCue, isActionableCalendarEntry, isNoiseSegment, isProceedsToClassFundOnly, MENU_DOC_RE, MENU_SHOP_ONLY_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
+import { findTimeExpression, normalizeOcrText } from "./ocr-clean.js";
+import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
 import { calendarEntryToAction, classifyItemType, normalizeLlmOutput, } from "./post-layer.js";
 import { prepareTextChunks } from "./pre-layer.js";
 import { buildTitleFromSegment, extractRsvpPaySnippet, extractTimePlace, formatTitleWithSubjectHint, groupCohesiveBlocks, snapTruncatedPrefix, } from "./segment-helpers.js";
@@ -12,8 +15,6 @@ import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw `${UB_START}uge\s*\d+`, "i");
-const BDAY_WORD_RE = ubRegExp(`${UB_START}f[øo]dselsdag|foedselsdag${UB_END}`, "i");
-const SIGN_OFF_START_RE = ubRegExp(String.raw `${UB_START}(?:hilsner|hilsen|mvh|kh|dbh|fra)\s*[:.,-]?$`, "i");
 const MEDBRING_WORD_RE = wordWrap("medbring\\w*");
 const ADMIN_BOOKING_RE = wordWrap("book(?:e)?\\s+tid|skole-?hjem\\s+samtale|ferie-?registrering|afleveres\\s+(?:senest|inden)|tilmelding|indskrivning");
 const ADMIN_DEADLINE_RE = wordWrap("book(?:e)?\\s+tid|skole-?hjem\\s+samtale|ferie-?registrering|afleveres\\s+(?:senest|inden)");
@@ -72,7 +73,8 @@ export function extractHeuristicActions(rawText, options) {
     let inheritedDate = prep.calendarEntries.length === 1
         ? (prep.calendarEntries[0]?.date ?? null)
         : pastOnlyDocDate;
-    const isSingleInvitationPhoto = isPhoto && isSingleCohesiveInvitationFlyer(bodyToScan, anchorToday);
+    const isSingleInvitationPhoto = (isPhoto && isSingleCohesiveInvitationFlyer(bodyToScan, anchorToday)) ||
+        (!isPhoto && isCohesiveBirthdayDocument(bodyToScan, anchorToday));
     const rawParas = isSingleInvitationPhoto
         ? bodyToScan.trim()
             ? [bodyToScan.trim()]
@@ -82,46 +84,27 @@ export function extractHeuristicActions(rawText, options) {
             .map((p) => p.trim())
             .filter(Boolean);
     const paras = coalesceParagraphs(rawParas, isPhoto);
-    for (const para of paras) {
+    const docNonDeadlineDates = isPhoto
+        ? extractNonDeadlineEventDates(bodyToScan, anchorToday)
+        : [];
+    const singlePhotoEventDate = docNonDeadlineDates.length === 1 ? (docNonDeadlineDates[0] ?? null) : null;
+    const resolveTimeRange = buildParagraphTimeRangeResolver(paras, {
+        stripHeader: stripAulaCommentHeaders,
+        findTime: findTimeExpression,
+        extractDates: (t) => extractNonDeadlineEventDates(t, anchorToday),
+    });
+    for (const [paraIndex, para] of paras.entries()) {
         if (isPhoto || UGE_WEEK_RE.test(para) || /:\s/.test(para)) {
             inheritedDate = pastOnlyDocDate;
         }
-        const effectivePara = isPhoto
-            ? para
-                .split(/\r?\n/)
-                .filter((line, idx, arr) => {
-                const prev = (arr[idx - 1] ?? "").trim();
-                if (/^(?:mødested|sted|adresse|lokation)\s*:\s*$/i.test(prev)) {
-                    return true;
-                }
-                return !isBarePhotoHeaderLine(line);
-            })
-                .join("\n")
-                .trim()
-            : para;
-        if (!effectivePara)
+        const effectivePara = isPhoto ? stripBarePhotoHeaderLines(para) : para;
+        const strippedPara = stripAulaCommentHeaders(effectivePara);
+        if (!strippedPara)
             continue;
-        const blocks = groupCohesiveBlocks(effectivePara, isPhoto, anchorToday);
-        const mergedSegments = [];
-        for (const seg of blocks) {
-            const prev = mergedSegments[mergedSegments.length - 1];
-            const isBdaySignOff = prev &&
-                BDAY_WORD_RE.test(prev) &&
-                ((seg.length < 80 && SIGN_OFF_PARA_RE.test(seg)) ||
-                    (SIGN_OFF_START_RE.test(prev) &&
-                        /^[A-ZÆØÅ][a-zæøå]{1,24}[.!]?$/.test(seg)));
-            if (prev &&
-                (isBringContinuation(seg, prev) ||
-                    isDeadlineContinuation(seg, prev) ||
-                    isBdaySignOff)) {
-                mergedSegments[mergedSegments.length - 1] = isBdaySignOff
-                    ? `${prev}\n${seg}`
-                    : `${prev} ${seg}`;
-            }
-            else {
-                mergedSegments.push(seg);
-            }
-        }
+        const blocks = isSingleInvitationPhoto
+            ? [strippedPara]
+            : groupCohesiveBlocks(strippedPara, isPhoto, anchorToday);
+        const mergedSegments = mergeBlockContinuations(blocks, true);
         let paraSawStandingRule = false;
         for (const seg of mergedSegments) {
             const explicitDates = extractExplicitDates(seg, anchorToday);
@@ -175,30 +158,28 @@ export function extractHeuristicActions(rawText, options) {
                 ? dateState.staleTodayAnchor
                 : effectiveDeadline !== deadline
                     ? null
-                    : (explicitDates.find((d) => d !== effectiveDeadline) ??
-                        (effectiveDeadline ? null : inheritedDate));
+                    : (pickNonDeadlineSegmentDate(seg, explicitDates, effectiveDeadline, anchorToday) ??
+                        (effectiveDeadline
+                            ? null
+                            : (inheritedDate ?? singlePhotoEventDate)));
             const hintedSegment = formatTitleWithSubjectHint(options.subjectHint, seg, effectiveDeadline) ?? seg;
+            const quote = snapTruncatedPrefix(seg.replace(/\s+/g, " ").trim(), 220, 80);
+            const inheritedTime = itemType === "tur" || itemType === "husk"
+                ? resolveTimeRange(nonDeadlineDate, paraIndex)
+                : null;
             rawItems.push({
                 date_text: nonDeadlineDate ?? null,
                 date: nonDeadlineDate,
                 deadline: effectiveDeadline,
                 type: itemType,
                 title: buildTitleFromSegment(hintedSegment, itemType, options.subjectHint),
-                time_place: extractTimePlace(seg),
-                rsvp_or_pay: extractRsvpPaySnippet(seg),
-                quote: snapTruncatedPrefix(seg.replace(/\s+/g, " ").trim(), 220, 80),
+                time_place: mergeTimeRangeIntoTimePlace(extractTimePlace(seg), inheritedTime, findTimeExpression(seg) !== null),
+                rsvp_or_pay: withTruncatedDeadlineHint(extractRsvpPaySnippet(seg), quote, effectiveDeadline, anchorToday),
+                quote,
             });
         }
     }
-    const hintKey = options.subjectHint?.trim().toLowerCase();
-    const nonEchoItems = hintKey && rawItems.length > 1
-        ? rawItems.filter((item) => !(item.date === null &&
-            item.deadline === null &&
-            item.time_place === null &&
-            item.rsvp_or_pay === null &&
-            item.quote?.trim().toLowerCase() === hintKey))
-        : rawItems;
-    const itemsToNormalize = nonEchoItems.length > 0 ? nonEchoItems : rawItems;
+    const itemsToNormalize = filterSubjectHintEchoItems(rawItems, options.subjectHint);
     const normalized = normalizeLlmOutput(JSON.stringify({
         ocr_text: isPhoto ? effectiveRawText : null,
         items: itemsToNormalize,
@@ -211,7 +192,7 @@ export function extractHeuristicActions(rawText, options) {
         subjectHint: options.subjectHint,
         publishedDateIso: options.publishedDateIso,
     }).actions;
-    return dedupeActions([...calendarActions, ...normalized]);
+    return dedupeActions([...calendarActions, ...normalized], options.today);
 }
 /**
  * Classifies an Aula inbox thread or post into actionable vs "Ingen handling",
