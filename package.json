@@ -1,7 +1,7 @@
 {
   "name": "skole-parser",
-  "version": "0.3.0",
-  "description": "Deterministic 3-layer Danish school & parent message parser (Aula, weekly plans, OCR slips) — zero dependencies, 100% local",
+  "version": "0.3.1",
+  "description": "Deterministic 3-layer Danish school & parent message parser (Aula, weekly plans, OCR slips) - zero dependencies, 100% local",
   "license": "MIT",
   "private": false,
   "type": "module",

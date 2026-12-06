@@ -121,16 +121,16 @@ Run `npm run bench` (source in [`bench/`](bench/)) to evaluate deterministic ext
 
 | Category | Cases | Expected | Predicted | TP | FP | FN | Precision | Recall | F1 | Critical Recall | Noise Rejection |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ugeplan | 30 | 50 | 46 | 45 | 1 | 5 | 97.8% | 90.0% | 93.8% | 88.0% | 100.0% |
-| aula_message | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
+| ugeplan | 30 | 50 | 47 | 46 | 1 | 4 | 97.9% | 92.0% | 94.8% | 91.7% | 100.0% |
+| aula_message | 10 | 10 | 9 | 9 | 0 | 1 | 100.0% | 90.0% | 94.7% | 100.0% | 100.0% |
 | ocr_slip | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
-| adversarial_noise | 10 | 1 | 2 | 1 | 1 | 0 | 50.0% | 100.0% | 66.7% | 100.0% | 88.9% |
-| **Overall** | 60 | 71 | 68 | 64 | 4 | 7 | 94.1% | 90.1% | 92.1% | 92.7% | 92.9% |
+| adversarial_noise | 10 | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| **Overall** | 60 | 71 | 67 | 65 | 2 | 6 | 97.0% | 91.5% | 94.2% | 95.0% | 100.0% |
 
-- **Overall metrics (`evaluatePublicCorpus()`):** `60` cases, `71` expected actions, `68` predicted actions (`64` TP, `4` FP, `7` FN) — **Precision `94.1%`**, **Recall `90.1%`**, **F1 `92.1%`**, **Critical-Deadline Recall `92.7%` (`38/41`)**, **Noise-Trap Rejection `92.9%` (`13/14`)**.
+- **Overall metrics (`evaluatePublicCorpus()`):** `60` cases, `71` expected actions, `67` predicted actions (`65` TP, `2` FP, `6` FN) - **Precision `97.0%`**, **Recall `91.5%`**, **F1 `94.2%`**, **Critical-Deadline Recall `95.0%` (`38/40`)**, **Noise-Trap Rejection `100.0%` (`14/14`)**.
 - **Benchmark files (`bench/`):** `bench/types.ts`, `bench/corpus-ugeplaner.ts` (30 weekly-plan cases), `bench/corpus-messages-ocr.ts` (30 message, OCR slip, and adversarial noise cases), and `bench/run-bench.ts` (`evaluatePublicCorpus()`, `formatBenchmarkMarkdown()`).
 
-### Unit & Regression Suite (`test/` — 12 Files)
+### Unit & Regression Suite (`test/` - 37 Files)
 
 | Test File | Scope |
 | --- | --- |
@@ -151,9 +151,9 @@ Run `npm run bench` (source in [`bench/`](bench/)) to evaluate deterministic ext
 
 ## Known Limitations, Recall Long-Tail & High-Stakes Deadlines
 
-Deterministic regex and rule engines have a **recall long-tail** on free-form Danish prose with implicit wording (e.g. indirect reminders lacking explicit cues), unusual abbreviations, or severely degraded OCR scans (the `9.9%` miss rate in the benchmark reflects these edge cases).
+Deterministic regex and rule engines have a **recall long-tail** on free-form Danish prose with implicit wording (e.g. indirect reminders lacking explicit cues), unusual abbreviations, or severely degraded OCR scans (the `8.5%` miss rate in the benchmark reflects these edge cases).
 
-For **safety-critical flows** — payments, field-trip permissions, and hard RSVP deadlines — do not rely on heuristics alone:
+For **safety-critical flows** - payments, field-trip permissions, and hard RSVP deadlines - do not rely on heuristics alone:
 
 1. Pair `skole-parser/core` (`prepareTextChunks` + `prompts.ts`) with a **Layer-2 on-device LLM** normalized via `normalizeLlmOutput`.
 2. Present a **human-in-the-loop confirmation step** before saving deadlines or notifications (just like Taskero's 2-step slip confirmation modal).
@@ -177,7 +177,7 @@ TypeScript symbols, types, test descriptions, and public documentation are writt
 - Repairs `O`/`o` -> `0` and `I`/`l` -> `1` **strictly inside explicit Danish time/date contexts** (e.g. `"kl. l4:OO"` -> `"kl. 14:00"`, `"d. l5/l2"` -> `"d. 15/12"`, `"kl. O9:3O"` -> `"kl. 09:30"`) without corrupting ordinary words (`"Ole"`, `"maj"`, `"I/O"`).
 - Strips stray pipe (`|`, `¦`) and bullet artifacts while preserving meaningful line breaks.
 
-`extractHeuristicActions` automatically invokes `normalizeOcrText` when `source: "photo"` or `normalizeOcr: true` is passed. Supported upstream OCR sources include **Google ML Kit** (Android), **Apple Vision** (iOS), **Android `PdfRenderer`**, and **Apple `PDFKit`**.
+`extractHeuristicActions` automatically invokes `normalizeOcrText` when `source: "photo"` or `normalizeOcr: true` is passed. Supported upstream OCR and PDF text sources include **Android `PdfBox-Android`**, **Google ML Kit** (Android fallback OCR), **Apple Vision** (iOS), **Android `PdfRenderer`**, and **Apple `PDFKit`**.
 
 ---
 
@@ -187,13 +187,13 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 1. **Immutable GitHub Release Tarball (with SHA-256 verification):**
    ```bash
-   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.2.0/skole-parser-0.2.0.tgz
-   sha256sum skole-parser-0.2.0.tgz   # compare with the SHA-256 published in the v0.2.0 release notes
-   npm install ./skole-parser-0.2.0.tgz
+   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.1/skole-parser-0.3.1.tgz
+   sha256sum skole-parser-0.3.1.tgz   # compare with the SHA-256 published in the v0.3.1 release notes
+   npm install ./skole-parser-0.3.1.tgz
    ```
-2. **Prebuilt GitHub Tag (`#v0.2.0`):**
+2. **Prebuilt GitHub Tag (`#v0.3.1`):**
    ```bash
-   npm install github:taskero-dk/skole-parser#v0.2.0
+   npm install github:taskero-dk/skole-parser#v0.3.1
    ```
 3. **npm Registry Readiness:** `package.json` includes `"publishConfig": { "access": "public", "provenance": true }` for public npm publishing.
 

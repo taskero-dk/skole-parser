@@ -96,24 +96,24 @@ Præcist JSON-output fra `extractHeuristicActions(...)`:
 
 - **`skole-parser/core`:** Ren dansk tekst- og datoparser (`extractHeuristicActions`, `normalizeOcrText`, `prepareTextChunks`, `parseDanishDate`, `buildTextExtractionPrompt`, `buildCompactExtractionPrompt`, `buildImageExtractionPrompt`, `normalizeLlmOutput`, `dedupeActions`, `buildIcsCalendar`) helt uden SFO-tilstande eller app-specifikke hjælpere.
 - **`skole-parser/aula`:** Valgfri hjælpere til Aula og familie-apps (`shouldFlipToTomorrow` med konfigurerbare `checkedOutStates` / `noisyPresenceStates`, `deriveTimetableGearFallbacks` med konfigurerbare `gearRules`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream` og `resolveActionCompletionKind`). Roden `"skole-parser"` re-eksporterer alt bagudkompatibelt.
-- **OCR-kontrakt (`normalizeOcrText`):** Samler bindestreger over linjeskift (`fødsels-\ndag` -> `fødselsdag`), retter `O`/`l`-fejl i eksplicitte danske datoer og klokkeslæt (`kl. l4:OO` -> `kl. 14:00`, `d. l5/l2` -> `d. 15/12`) og fjerner støjstreger fra ML Kit, Apple Vision, PdfRenderer og PDFKit. Kører automatisk ved `source: "photo"` eller `normalizeOcr: true`.
+- **OCR-kontrakt (`normalizeOcrText`):** Samler bindestreger over linjeskift (`fødsels-\ndag` -> `fødselsdag`), retter `O`/`l`-fejl i eksplicitte danske datoer og klokkeslæt (`kl. l4:OO` -> `kl. 14:00`, `d. l5/l2` -> `d. 15/12`) og fjerner støjstreger fra `PdfBox-Android`, ML Kit, Apple Vision, PdfRenderer og PDFKit. Kører automatisk ved `source: "photo"` eller `normalizeOcr: true`.
 - **Begrænsninger & kritiske frister:** Deterministiske regler har en naturlig lang hale på utraditionelt formuleret prosa og meget støjet OCR. Ved betalinger, ture og SU-frister bør `./core` kombineres med Lag 2 lokal LLM (`prompts.ts` + `normalizeLlmOutput`) og manuel bekræftelse før lagring.
 
 ---
 
 ## Evalueringsbenchmark (`npm run bench`)
 
-Kør `npm run bench` mod det 60-cases anonymiserede syntetiske korpus i `bench/` (EasyIQ, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula og OCR-sedler) samt de 12 testsuiter i `test/`:
+Kør `npm run bench` mod det 60-cases anonymiserede syntetiske korpus i `bench/` (EasyIQ, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula og OCR-sedler) samt de 37 testfiler i `test/`:
 
 | Category | Cases | Expected | Predicted | TP | FP | FN | Precision | Recall | F1 | Critical Recall | Noise Rejection |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ugeplan | 30 | 50 | 46 | 45 | 1 | 5 | 97.8% | 90.0% | 93.8% | 88.0% | 100.0% |
-| aula_message | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
+| ugeplan | 30 | 50 | 47 | 46 | 1 | 4 | 97.9% | 92.0% | 94.8% | 91.7% | 100.0% |
+| aula_message | 10 | 10 | 9 | 9 | 0 | 1 | 100.0% | 90.0% | 94.7% | 100.0% | 100.0% |
 | ocr_slip | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
-| adversarial_noise | 10 | 1 | 2 | 1 | 1 | 0 | 50.0% | 100.0% | 66.7% | 100.0% | 88.9% |
-| **Overall** | 60 | 71 | 68 | 64 | 4 | 7 | 94.1% | 90.1% | 92.1% | 92.7% | 92.9% |
+| adversarial_noise | 10 | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| **Overall** | 60 | 71 | 67 | 65 | 2 | 6 | 97.0% | 91.5% | 94.2% | 95.0% | 100.0% |
 
-- **Samlet resultat:** `60` cases, `71` forventede handlinger, `68` forudsagte (`64` TP, `4` FP, `7` FN) — **Precision `94.1%`**, **Recall `90.1%`**, **F1 `92.1%`**, **Critical-Deadline Recall `92.7%` (`38/41`)**, **Noise-Trap Rejection `92.9%` (`13/14`)**.
+- **Samlet resultat:** `60` cases, `71` forventede handlinger, `67` forudsagte (`65` TP, `2` FP, `6` FN) - **Precision `97.0%`**, **Recall `91.5%`**, **F1 `94.2%`**, **Critical-Deadline Recall `95.0%` (`38/40`)**, **Noise-Trap Rejection `100.0%` (`14/14`)**.
 
 ---
 
@@ -123,12 +123,12 @@ Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18
 
 ```bash
 # 1) Verificérbar release-tarball (tjek SHA-256 mod release-noterne)
-curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.2.0/skole-parser-0.2.0.tgz
-sha256sum skole-parser-0.2.0.tgz
-npm install ./skole-parser-0.2.0.tgz
+curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.1/skole-parser-0.3.1.tgz
+sha256sum skole-parser-0.3.1.tgz
+npm install ./skole-parser-0.3.1.tgz
 
 # 2) Eller direkte via præbygget GitHub-tag
-npm install github:taskero-dk/skole-parser#v0.2.0
+npm install github:taskero-dk/skole-parser#v0.3.1
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.
