@@ -37,35 +37,18 @@ Exact output from `extractHeuristicActions(...)`:
 ```json
 [
   {
-    "id": "ecd7aad330902b93",
+    "id": "a1ee284627670f06",
     "source": "prose",
     "date": "2026-11-27",
     "deadline": null,
     "type": "husk",
-    "title": "Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen",
+    "title": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00…",
     "timePlace": "kl. 14:00-16:00",
     "rsvpPhone": null,
     "mobilePayBox": null,
     "amountDkk": null,
     "url": null,
-    "quote": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen.",
-    "prepLeadDays": 1,
-    "smsRsvpHref": null,
-    "child": "Emil"
-  },
-  {
-    "id": "97541a31524bc6f1",
-    "source": "prose",
-    "date": "2026-11-27",
-    "deadline": null,
-    "type": "husk",
-    "title": "Husk saks og lim",
-    "timePlace": null,
-    "rsvpPhone": null,
-    "mobilePayBox": null,
-    "amountDkk": null,
-    "url": null,
-    "quote": "Husk saks og lim.",
+    "quote": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen. Husk saks og lim.",
     "prepLeadDays": 1,
     "smsRsvpHref": null,
     "child": "Emil"
@@ -187,13 +170,13 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 1. **Immutable GitHub Release Tarball (with SHA-256 verification):**
    ```bash
-   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.1/skole-parser-0.3.1.tgz
-   sha256sum skole-parser-0.3.1.tgz   # compare with the SHA-256 published in the v0.3.1 release notes
-   npm install ./skole-parser-0.3.1.tgz
+   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.2/skole-parser-0.3.2.tgz
+   sha256sum skole-parser-0.3.2.tgz   # compare with the SHA-256 published in the v0.3.2 release notes
+   npm install ./skole-parser-0.3.2.tgz
    ```
-2. **Prebuilt GitHub Tag (`#v0.3.1`):**
+2. **Prebuilt GitHub Tag (`#v0.3.2`):**
    ```bash
-   npm install github:taskero-dk/skole-parser#v0.3.1
+   npm install github:taskero-dk/skole-parser#v0.3.2
    ```
 3. **npm Registry Readiness:** `package.json` includes `"publishConfig": { "access": "public", "provenance": true }` for public npm publishing.
 
@@ -201,12 +184,12 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 ## Verifiable Zero-Network & Zero-Dependency Guarantee
 
-- `package.json` ships with `"dependencies": {}` (zero transitive runtime dependencies).
+- `package.json` has zero runtime dependencies (omits any `dependencies` field).
 - Static audit command:
   ```bash
   grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/
   ```
-  Returns only pure URL-matching regex patterns in `post-layer.ts` / `noise-filters.ts` — zero HTTP clients, telemetry, file I/O, or Node built-ins.
+  Returns only pure URL-matching regex patterns across 9 `src/` files (zero HTTP clients, telemetry, file I/O, or Node built-ins).
 - Enforced automatically on every test run in [`test/core-aula-ocr-compat.test.ts`](test/core-aula-ocr-compat.test.ts).
 
 ---

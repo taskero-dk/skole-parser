@@ -37,35 +37,18 @@ Præcist JSON-output fra `extractHeuristicActions(...)`:
 ```json
 [
   {
-    "id": "ecd7aad330902b93",
+    "id": "a1ee284627670f06",
     "source": "prose",
     "date": "2026-11-27",
     "deadline": null,
     "type": "husk",
-    "title": "Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen",
+    "title": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00…",
     "timePlace": "kl. 14:00-16:00",
     "rsvpPhone": null,
     "mobilePayBox": null,
     "amountDkk": null,
     "url": null,
-    "quote": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen.",
-    "prepLeadDays": 1,
-    "smsRsvpHref": null,
-    "child": "Emil"
-  },
-  {
-    "id": "97541a31524bc6f1",
-    "source": "prose",
-    "date": "2026-11-27",
-    "deadline": null,
-    "type": "husk",
-    "title": "Husk saks og lim",
-    "timePlace": null,
-    "rsvpPhone": null,
-    "mobilePayBox": null,
-    "amountDkk": null,
-    "url": null,
-    "quote": "Husk saks og lim.",
+    "quote": "Emil (0. kl.): Juleklip fredag 27/11 kl. 14:00-16:00 i festsalen. Husk saks og lim.",
     "prepLeadDays": 1,
     "smsRsvpHref": null,
     "child": "Emil"
@@ -119,16 +102,16 @@ Kør `npm run bench` mod det 60-cases anonymiserede syntetiske korpus i `bench/`
 
 ## Installation (`Node >= 18`), Nul-netværk & Licens
 
-Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18`, React Native / Hermes og browsere (`"dependencies": {}`):
+Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18`, React Native / Hermes og browsere (ingen runtime-afhængigheder):
 
 ```bash
 # 1) Verificérbar release-tarball (tjek SHA-256 mod release-noterne)
-curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.1/skole-parser-0.3.1.tgz
-sha256sum skole-parser-0.3.1.tgz
-npm install ./skole-parser-0.3.1.tgz
+curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.2/skole-parser-0.3.2.tgz
+sha256sum skole-parser-0.3.2.tgz
+npm install ./skole-parser-0.3.2.tgz
 
 # 2) Eller direkte via præbygget GitHub-tag
-npm install github:taskero-dk/skole-parser#v0.3.1
+npm install github:taskero-dk/skole-parser#v0.3.2
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.

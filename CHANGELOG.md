@@ -4,16 +4,25 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.1] - 2026-12-06
+## [0.3.2] - 2026-12-06
 
 ### Fixed
-- Bumped standalone release tag so `taskero-dk/taskero` Build 53 resolves `resolveRecurringMonthlyWeekday`, `isUsablePhotoOcrText`, and `isHardAnchoredOnnxAction` cleanly without version skew.
+- Updated `README.md` and `README.da.md` Quick Start `extractHeuristicActions` output to match the actual `v0.3.x` runtime output (2 merged items).
+- Fixed `CONTRIBUTING.md` Vitest suite count (`12` -> `37`), removed `"dependencies": {}` ambiguity in README, and aligned `CHANGELOG.md` entries accurately to GitHub tags.
+
+## [0.3.1] - 2026-12-06
+
+### Added
+- Exported `resolveRecurringMonthlyWeekday`, `isUsablePhotoOcrText`, and `isHardAnchoredOnnxAction`, and expanded `test/` regression coverage to 37 test files.
+
+### Fixed
+- Bumped standalone release tag so `taskero-dk/taskero` resolves all v0.3.x exports cleanly.
 - Updated `README.md` and `README.da.md` to match the live `bench/` results (`97.0%` Precision, `91.5%` Recall, `94.2%` F1, `95.0%` Critical Recall, `100.0%` Noise Rejection across `37` test files) and Android `PdfBox-Android` input documentation.
 
 ## [0.3.0] - 2026-12-02
 
 ### Added
-- Added Danish weekly-plan providers, recurring weekday resolution (`resolveRecurringMonthlyWeekday`), OCR usability guards (`isUsablePhotoOcrText`), ONNX rescue anchor checks (`isHardAnchoredOnnxAction`), and expanded `test/` regression coverage to 37 test files.
+- Expanded 24 Vitest regression suites, EasyIQ banner cleanup, and OCR / schedule parsing refinements.
 
 ## [0.2.0] - 2026-11-28
 
