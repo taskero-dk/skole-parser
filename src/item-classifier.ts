@@ -14,6 +14,13 @@ import {
   isInstitutionalBudgetOrGovernanceNoise,
 } from "./governance-and-ocr-guards.ts";
 import {
+  hasExtraBirthdayCue,
+  hasExtraExcursionClassificationCue,
+  hasExtraExplicitRsvpFormCue,
+  hasExtraScheduleOrCateringChange,
+  stripNonClosureLukket,
+} from "./hard-eval-guards.ts";
+import {
   isProceedsToClassFundOnly,
   stripGiftBudgetCaps,
 } from "./noise-recap-guards.ts";
@@ -108,7 +115,7 @@ export function classifyItemType(
     | ItemType
     | undefined;
   if (
-    /f[øo]dselsdag|foedselsdag/i.test(text) &&
+    (/f[øo]dselsdag|foedselsdag/i.test(text) || hasExtraBirthdayCue(text)) &&
     !SVARFRIST_LEAD_RE.test(text) &&
     normalizedLlm !== "svarfrist"
   ) {
@@ -127,12 +134,15 @@ export function classifyItemType(
     return "betaling";
   }
   const swapPackItem = extractSubjectSwapPackingItem(text);
-  const hasExplicitRsvpDeadline = EXPLICIT_RSVP_DEADLINE_RE.test(text);
+  const hasExplicitRsvpDeadline =
+    EXPLICIT_RSVP_DEADLINE_RE.test(text) || hasExtraExplicitRsvpFormCue(text);
+  const baseHardChangeTarget = stripNonClosureLukket(text);
   const hardChangeTarget = hasExplicitRsvpDeadline
-    ? text.replace(LUKKET_TOKEN_RE, " ")
-    : text;
+    ? baseHardChangeTarget.replace(LUKKET_TOKEN_RE, " ")
+    : baseHardChangeTarget;
   const hasHardChangeOrCancel =
     HARD_CHANGE_RE.test(hardChangeTarget) ||
+    hasExtraScheduleOrCateringChange(text) ||
     (!hasExplicitRsvpDeadline && isEarlyDismissalOrClosure(text)) ||
     (!hasExplicitRsvpDeadline && isNegatedPackingText(text));
   if (
@@ -167,6 +177,7 @@ export function classifyItemType(
       LUCIA_EXTERNAL_TRIP_RE.test(unquotedText));
   if (
     EXCURSION_TYPE_RE.test(unquotedText) ||
+    hasExtraExcursionClassificationCue(unquotedText) ||
     COMPOUND_TUR_RE.test(unquotedText) ||
     CAMP_RETURN_CUE_RE.test(unquotedText) ||
     isBioExcursionText(unquotedText) ||

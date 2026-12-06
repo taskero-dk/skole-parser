@@ -1,8 +1,8 @@
+import { extractNonDeadlineEventDates } from "./flyer-rsvp-reconcile.ts";
 export { buildInvitationPosterTitle, extractAllCapsPosterMedbringTitle, extractBirthdaySender, INVITATION_FLYER_CUE_RE, joinSoftPosterLineWraps, LEADING_DECORATIVE_EMOJI_RE, stripLeadingEmojiAndInviteBoilerplate, } from "./flyer-poster-title.ts";
+export { extractNonDeadlineEventDates };
 export declare const SIGN_OFF_PARA_RE: RegExp;
 export declare const PAY_TOPIC_CONTEXT_RE: RegExp;
-/** Collects distinct explicit non-deadline event ISO dates from a flyer/slip. */
-export declare function extractNonDeadlineEventDates(text: string, todayIso: string): string[];
 /** Returns true when a photo slip is a single cohesive invitation/poster (<= 1 event date, no klassekasse or payment+pack split). */
 export declare function isSingleCohesiveInvitationFlyer(text: string, todayIso?: string): boolean;
 /** True when a payment follow-up belongs with the preceding collection/payment topic without conflicting targets. */

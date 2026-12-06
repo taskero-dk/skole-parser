@@ -1,5 +1,5 @@
 import { extractExplicitDates } from "./danish-date.js";
-import { datedCoversUndatedChild, isUndatedAction, pickPreferredQuote, } from "./dedupe-helpers.js";
+import { actionsMatchTopic, datedCoversUndatedChild, extractStemsFromText, isUndatedAction, pickPreferredQuote, } from "./dedupe-helpers.js";
 import { stripAulaCommentHeaders } from "./heuristic-segment-flow.js";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const PAYMENT_CORRECTION_RE = ubRegExp([
@@ -21,8 +21,17 @@ function paymentTopicSet(a) {
     }
     return out;
 }
+const TRAILING_SIGNOFF_RE = /\s+(?:på\s+forhånd\s+tak|tak|mvh\.?|kh\.?|dbh\.?|hilsen\s+\S+)\s*[.!]?\s*$/i;
+const QUESTION_REPLY_RE = /[^?]\?\s*$/;
+function isQuestionReplyAction(a) {
+    const quote = a.quote.trim().replace(TRAILING_SIGNOFF_RE, "");
+    const title = a.title.trim().replace(TRAILING_SIGNOFF_RE, "");
+    return QUESTION_REPLY_RE.test(quote) || QUESTION_REPLY_RE.test(title);
+}
 function isPaymentCorrectionAction(a) {
-    return (a.type === "betaling" && PAYMENT_CORRECTION_RE.test(`${a.title} ${a.quote}`));
+    return (a.type === "betaling" &&
+        !isQuestionReplyAction(a) &&
+        PAYMENT_CORRECTION_RE.test(`${a.title} ${a.quote}`));
 }
 /** True when two `betaling` actions represent an initial payment and a correction/update comment for the same topic. */
 export function isPaymentCorrectionPair(existing, item) {
@@ -52,15 +61,30 @@ export function isPaymentCorrectionPair(existing, item) {
     }
     return true;
 }
-/** Merges an initial `betaling` action with a correction comment, letting the correction's box and deadline supersede. */
+/** Merges an initial `betaling` action with a correction comment, letting non-question corrections supersede. */
 export function mergePaymentCorrectionPair(existing, item, buildSmsHref) {
     const eCorr = isPaymentCorrectionAction(existing);
     const iCorr = isPaymentCorrectionAction(item);
+    const eQ = isQuestionReplyAction(existing);
+    const iQ = isQuestionReplyAction(item);
+    if (eQ !== iQ) {
+        const winner = eQ ? item : existing;
+        return {
+            ...winner,
+            id: winner.id,
+            smsRsvpHref: buildSmsHref(winner.rsvpPhone, winner.title, winner.date),
+        };
+    }
+    const itemHasPaySubstance = item.amountDkk !== null ||
+        item.deadline !== null ||
+        paymentTopicSet(item).size > 0;
     const [correction, original] = iCorr
         ? [item, existing]
         : eCorr
             ? [existing, item]
-            : [item, existing];
+            : !eQ && !iQ && itemHasPaySubstance
+                ? [item, existing]
+                : [existing, item];
     const deadline = correction.deadline ?? original.deadline;
     const rawDate = correction.deadline
         ? null
@@ -99,11 +123,79 @@ function hasExplicitTodayAnchor(quote, todayIso) {
         return true;
     return extractExplicitDates(cleaned, todayIso).includes(todayIso);
 }
-/** Drops duplicate comment/update meta-cards and binds undated/spurious-today packing reminders onto a single dated thread excursion. */
+const THREAD_CANCEL_CUE_RE = wordWrap("aflys\\w*|aflyst|aflysning|udgår");
+const THREAD_RESCHEDULE_RE = wordWrap("(?:flyttet|rykket|udsættes|udskudt)\\s+til");
+const THREAD_CANCEL_NOISE_STEMS = new Set([
+    "mandag",
+    "tirsdag",
+    "onsdag",
+    "torsdag",
+    "fredag",
+    "lørdag",
+    "søndag",
+    "ændring",
+    "aflyst",
+    "aflys",
+    "aflysning",
+    "udgår",
+    "kommentar",
+    "opslag",
+    "opdatering",
+    "medbring",
+    "elever",
+    "elevern",
+    "børn",
+    "børnen",
+    "forældre",
+    "forældr",
+    "klasse",
+    "klass",
+    "skole",
+    "skol",
+    "formiddag",
+    "eftermiddag",
+    "kraftig",
+    "velkommen",
+]);
+function matchesCancelledTripTopic(item, cancel) {
+    if (actionsMatchTopic(item, cancel))
+        return true;
+    const itemStems = extractStemsFromText(`${item.title} ${item.quote}`);
+    const cancelStems = extractStemsFromText(`${cancel.title} ${cancel.quote}`);
+    for (const stem of itemStems) {
+        if ((stem.length >= 5 || stem === "svøm") &&
+            !/^\d+$/.test(stem) &&
+            !THREAD_CANCEL_NOISE_STEMS.has(stem) &&
+            cancelStems.has(stem)) {
+            return true;
+        }
+    }
+    return false;
+}
+/** Drops duplicate comment/update meta-cards, cancelled same-topic trips, and binds packing reminders onto a single dated excursion. */
 export function reconcileThreadActions(items, todayIso) {
     if (items.length <= 1)
         return items;
-    const withoutCommentMeta = items.filter((item, idx) => {
+    const cancellations = items.filter((a) => a.type === "aendring" &&
+        a.date !== null &&
+        THREAD_CANCEL_CUE_RE.test(`${a.title} ${a.quote}`) &&
+        !THREAD_RESCHEDULE_RE.test(`${a.title} ${a.quote}`));
+    const withoutCancelledTrips = cancellations.length === 0
+        ? items
+        : items.filter((item) => {
+            if ((item.type !== "tur" && item.type !== "husk") ||
+                item.date === null ||
+                item.deadline !== null) {
+                return true;
+            }
+            return !cancellations.some((c) => c.date === item.date &&
+                ((c.child ?? "") === (item.child ?? "") ||
+                    datedCoversUndatedChild(c.child, item.child)) &&
+                matchesCancelledTripTopic(item, c));
+        });
+    if (withoutCancelledTrips.length <= 1)
+        return withoutCancelledTrips;
+    const withoutCommentMeta = withoutCancelledTrips.filter((item, idx) => {
         if (!COMMENT_META_UPDATE_RE.test(item.title) &&
             !COMMENT_META_UPDATE_RE.test(item.quote)) {
             return true;
@@ -118,7 +210,7 @@ export function reconcileThreadActions(items, todayIso) {
             PACKING_REMINDER_RE.test(text)) {
             return true;
         }
-        const hasPrimarySibling = items.some((other, otherIdx) => {
+        const hasPrimarySibling = withoutCancelledTrips.some((other, otherIdx) => {
             if (otherIdx === idx)
                 return false;
             if (COMMENT_META_UPDATE_RE.test(other.title) ||
@@ -132,7 +224,7 @@ export function reconcileThreadActions(items, todayIso) {
             return true;
         const hasDistinctFutureDate = item.date !== null &&
             item.date !== todayIso &&
-            !items.some((other, i) => i !== idx && other.date === item.date);
+            !withoutCancelledTrips.some((other, i) => i !== idx && other.date === item.date);
         return hasDistinctFutureDate;
     });
     const turDates = [

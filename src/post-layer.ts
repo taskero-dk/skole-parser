@@ -19,6 +19,10 @@ import {
 } from "./dedupe.ts";
 import { extractNonDeadlineEventDates } from "./flyer-helpers.ts";
 import { stripLeadingEmojiAndInviteBoilerplate } from "./flyer-poster-title.ts";
+import {
+  hasBareHeaderYearTodayToken,
+  mergeProseEventAndRsvp,
+} from "./flyer-rsvp-reconcile.ts";
 import { classifyItemType, LEAD_DAYS_BY_TYPE } from "./item-classifier.ts";
 import { parseLlmResponse } from "./llm-json.ts";
 import {
@@ -246,6 +250,26 @@ export function normalizeExtractedItem(
         : undefined);
     date = altDate ?? null;
   }
+  if (
+    date === options.today &&
+    !REL_TODAY_RE.test(itemText) &&
+    hasBareHeaderYearTodayToken(
+      context.singleItem && context.fallbackOcrText
+        ? `${itemText}\n${context.fallbackOcrText}`
+        : itemText,
+      options.today,
+    )
+  ) {
+    const scanTxt =
+      context.singleItem && context.fallbackOcrText
+        ? context.fallbackOcrText
+        : sourceFieldsText;
+    const futureDate = extractNonDeadlineEventDates(
+      scanTxt,
+      options.today,
+    ).find((d) => d > options.today && d !== deadline);
+    if (futureDate) date = futureDate;
+  }
   if (date === null && deadline === null && options.subjectHint) {
     date = extractSingleSubjectEventDate(
       options.subjectHint,
@@ -332,9 +356,11 @@ export function normalizeLlmOutput(
     if (action) normalized.push(action);
   }
 
-  const afterPhotoMerge =
-    source === "photo" ? mergePhotoEventAndRsvp(normalized) : normalized;
-  const afterBdayMerge = mergeSameDocBirthdayAndRsvp(afterPhotoMerge);
+  const afterEventRsvpMerge =
+    source === "photo"
+      ? mergePhotoEventAndRsvp(normalized)
+      : mergeProseEventAndRsvp(normalized);
+  const afterBdayMerge = mergeSameDocBirthdayAndRsvp(afterEventRsvpMerge);
   const deduped = dedupeActions(afterBdayMerge, options.today);
   const result: {
     actions: ExtractedAction[];

@@ -2,6 +2,7 @@ import { EXTRA_EXCURSION_CUE_SOURCE, KOMMENTER_DEADLINE_SOURCE, OUTAGE_CHANGE_CU
 import { coerceNullString } from "./danish-date.js";
 import { extractSubjectSwapPackingItem, isNegatedPackingText, stripQuotedTitles, } from "./excursion-guards.js";
 import { isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, } from "./governance-and-ocr-guards.js";
+import { hasExtraBirthdayCue, hasExtraExcursionClassificationCue, hasExtraExplicitRsvpFormCue, hasExtraScheduleOrCateringChange, stripNonClosureLukket, } from "./hard-eval-guards.js";
 import { isProceedsToClassFundOnly, stripGiftBudgetCaps, } from "./noise-recap-guards.js";
 import { isBioExcursionText } from "./skema-rules.js";
 import { CAMP_RETURN_CUE_RE, COMPOUND_TUR_RE, isEarlyDismissalOrClosure, } from "./standing-rule-guard.js";
@@ -52,7 +53,7 @@ const GIVE_BESKED_RSVP_RE = ubRegExp(String.raw `${UB_START}giv(?:e|er)?\s+(?:ge
 /** Classifies a Danish school action item while guarding proceeds-only `klassekasse` chatter against false `betaling`. */
 export function classifyItemType(text, llmType) {
     const normalizedLlm = coerceNullString(llmType)?.toLowerCase();
-    if (/f[øo]dselsdag|foedselsdag/i.test(text) &&
+    if ((/f[øo]dselsdag|foedselsdag/i.test(text) || hasExtraBirthdayCue(text)) &&
         !SVARFRIST_LEAD_RE.test(text) &&
         normalizedLlm !== "svarfrist") {
         return "foedselsdag";
@@ -68,11 +69,13 @@ export function classifyItemType(text, llmType) {
         return "betaling";
     }
     const swapPackItem = extractSubjectSwapPackingItem(text);
-    const hasExplicitRsvpDeadline = EXPLICIT_RSVP_DEADLINE_RE.test(text);
+    const hasExplicitRsvpDeadline = EXPLICIT_RSVP_DEADLINE_RE.test(text) || hasExtraExplicitRsvpFormCue(text);
+    const baseHardChangeTarget = stripNonClosureLukket(text);
     const hardChangeTarget = hasExplicitRsvpDeadline
-        ? text.replace(LUKKET_TOKEN_RE, " ")
-        : text;
+        ? baseHardChangeTarget.replace(LUKKET_TOKEN_RE, " ")
+        : baseHardChangeTarget;
     const hasHardChangeOrCancel = HARD_CHANGE_RE.test(hardChangeTarget) ||
+        hasExtraScheduleOrCateringChange(text) ||
         (!hasExplicitRsvpDeadline && isEarlyDismissalOrClosure(text)) ||
         (!hasExplicitRsvpDeadline && isNegatedPackingText(text));
     if (hasHardChangeOrCancel ||
@@ -98,6 +101,7 @@ export function classifyItemType(text, llmType) {
         (!(MEDBRING_RE.test(text) || HUSK_WORD_RE.test(text)) ||
             LUCIA_EXTERNAL_TRIP_RE.test(unquotedText));
     if (EXCURSION_TYPE_RE.test(unquotedText) ||
+        hasExtraExcursionClassificationCue(unquotedText) ||
         COMPOUND_TUR_RE.test(unquotedText) ||
         CAMP_RETURN_CUE_RE.test(unquotedText) ||
         isBioExcursionText(unquotedText) ||

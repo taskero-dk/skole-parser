@@ -1,10 +1,20 @@
 import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./action-cues.ts";
 import { AULA_POST_META_LINE_RE } from "./danish-date.ts";
 import { isAllCapsHeading } from "./ocr-clean.ts";
+import {
+  type ColumnSplit,
+  decolumnizeCollapsedWeeklyTable,
+  findAlignedFallbackSplit,
+  isBareSectionHeadingNoise,
+  isCalloutTitleBeforeBody,
+  isSingleRowKeyValueTable,
+  shouldContinueAcrossBlank,
+  stripTopLetterheadDateLines,
+} from "./pdf-table-guards.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
-import { UB_END, ubRegExp } from "./unicode-boundary.ts";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
-type Split = [number, number, string, string, boolean];
+type Split = ColumnSplit;
 const MON =
   "jan(?:uar)?|feb(?:ruar)?|marts?|apr(?:il)?|maj|juni|jun|juli|jul|aug(?:ust)?|sep(?:tember)?|sept|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const WDAY = "mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag";
@@ -24,7 +34,8 @@ const BARE_DATE_COL_RE = ubRegExp(
   String.raw`^(?:(?:${WDAY})(?:\s+(?:d\.?|den))?(?:\s+\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)?|(?:d\.?\s*)?\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?|\d{1,2}\.?\s+(?:${MON})\.?)(?:\s+kl\.?\s*\d{1,2}(?:[:.]\d{2})?(?:\s*[-–]\s*\d{1,2}(?:[:.]\d{2})?)?)?\.?$`,
   "i",
 );
-const TABLE_HDR_RE = /^(?:dag|dato|tid(?:spunkt)?|uge|hvornår)\.?$/i;
+const TABLE_HDR_RE =
+  /^(?:dag|dato|tid(?:spunkt)?|uge|ugedag|hvornår|fag|programdel|kategori)\.?$/i;
 
 function findSplits(line: string): Split[] {
   const ws0 = line.search(/\S/);
@@ -44,32 +55,53 @@ function findSplits(line: string): Split[] {
 
 function scanBlock(lines: string[], start: number, s0: Split) {
   let [gL, gH, , , slotOnly] = s0;
-  let [minR, maxR, twoCol, endIdx] = [gH, gH, slotOnly ? 0 : 1, start];
+  let [minR, maxR, twoCol, slotLines, endIdx] = [
+    gH,
+    gH,
+    slotOnly ? 0 : 1,
+    slotOnly ? 1 : 0,
+    start,
+  ];
   const [left, right] = [[s0[2]], [s0[3]]];
   const fit = ([a, b]: Split) =>
     Math.max(gL, a) < Math.min(gH, b) &&
     Math.max(maxR, b) - Math.min(minR, b) <= 8;
+  const pickSplit = (cur: string): Split | undefined =>
+    findSplits(cur).find(fit) ??
+    findAlignedFallbackSplit(cur, minR, maxR, [
+      SLOT_TAIL_RE,
+      SHORT_KEY_RE,
+      SLOT_RE,
+      COL_LEAD_RE,
+    ]) ??
+    undefined;
   for (let j = start + 1; j < lines.length; j += 1) {
     const cur = lines[j] ?? "";
     if (!cur.trim()) {
-      const nxt = lines.slice(j + 1).find((x) => x.trim());
-      const leftDay =
-        nxt &&
-        findSplits(nxt).length === 0 &&
-        DAY_LEAD_RE.test(nxt.trim()) &&
-        nxt.trimEnd().length <= gH - 2 &&
-        left.some((x) => DAY_LEAD_RE.test(x));
-      if (!nxt || (!findSplits(nxt).some(fit) && !leftDay)) break;
+      const keepBlank = shouldContinueAcrossBlank(
+        lines,
+        j,
+        gH,
+        minR,
+        (nxt) => Boolean(pickSplit(nxt)),
+        (nxt) =>
+          findSplits(nxt).length === 0 &&
+          DAY_LEAD_RE.test(nxt.trim()) &&
+          nxt.trimEnd().length <= gH - 2 &&
+          left.some((x) => DAY_LEAD_RE.test(x)),
+      );
+      if (!keepBlank) break;
       if (left.at(-1) !== "") left.push("");
       if (right.at(-1) !== "") right.push("");
     } else {
-      const s = findSplits(cur).find(fit);
+      const s = pickSplit(cur);
       if (s) {
         gL = Math.max(gL, s[0]);
         gH = Math.min(gH, s[1]);
         minR = Math.min(minR, s[1]);
         maxR = Math.max(maxR, s[1]);
-        if (!s[4]) twoCol += 1;
+        if (s[4]) slotLines += 1;
+        else twoCol += 1;
         left.push(s[2]);
         right.push(s[3]);
       } else {
@@ -82,19 +114,27 @@ function scanBlock(lines: string[], start: number, s0: Split) {
     }
     endIdx = j;
   }
-  const l0 = left.filter(Boolean);
-  const oneCol =
-    !right.some((r) => DAY_LEAD_RE.test(r)) &&
-    l0.slice(1).every((x) => BARE_DATE_COL_RE.test(x)) &&
-    (BARE_DATE_COL_RE.test(l0[0] ?? "") || TABLE_HDR_RE.test(l0[0] ?? ""));
-  return twoCol >= 2 && !oneCol ? { endIdx, left, right } : null;
+  const hasTwoCol =
+    twoCol >= 2 ||
+    (twoCol >= 1 &&
+      slotLines >= 1 &&
+      (left.some((x) => DAY_LEAD_RE.test(x)) ||
+        right.some((x) => DAY_LEAD_RE.test(x))));
+  const oneCol = isSingleRowKeyValueTable(left, right, [
+    DAY_LEAD_RE,
+    BARE_DATE_COL_RE,
+    TABLE_HDR_RE,
+  ]);
+  if (oneCol) return { endIdx, left: [], right: [], passthrough: true };
+  return hasTwoCol ? { endIdx, left, right, passthrough: false } : null;
 }
 
 /** De-interleaves contiguous >=2-line `pdftotext -layout` 2-column blocks. */
 export function decolumnizePdfLayout(rawText: string, depth = 0): string {
   if (!rawText || depth > 2) return rawText;
-  const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
-  if (lines.length < 2) return rawText;
+  const rawLines = rawText.replace(/\r\n?/g, "\n").split("\n");
+  const lines = depth === 0 ? stripTopLetterheadDateLines(rawLines) : rawLines;
+  if (lines.length < 2) return lines.join("\n");
   const out: string[] = [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
@@ -103,7 +143,29 @@ export function decolumnizePdfLayout(rawText: string, depth = 0): string {
       .map((s) => scanBlock(lines, i, s))
       .find(Boolean);
     if (!blk) {
+      const colBlk =
+        depth === 0
+          ? decolumnizeCollapsedWeeklyTable(
+              lines,
+              i,
+              (s) => OPEN_END_RE.test(s) || /[,;\-–]$/.test(s),
+              (s) => SLOT_RE.test(s),
+            )
+          : null;
+      if (colBlk) {
+        const l = colBlk.left.join("\n").trim();
+        const r = colBlk.right.join("\n").trim();
+        if (l) out.push(l);
+        if (r) out.push(...(l ? ["", r] : [r]));
+        i = colBlk.endIdx;
+        continue;
+      }
       out.push(line);
+      continue;
+    }
+    if (blk.passthrough) {
+      out.push(...lines.slice(i, blk.endIdx + 1));
+      i = blk.endIdx;
       continue;
     }
     const l = blk.left.join("\n").trim();
@@ -117,7 +179,7 @@ export function decolumnizePdfLayout(rawText: string, depth = 0): string {
 
 const ABBR_END_RE =
   /(?:^|[^\p{L}])(?:s\.\s*u|d|kl|tlf|nr|ca|evt|pga|kr|stk|inkl|ekskl|jf|fx|bl\.a|f\.eks)\.$/iu;
-export const BULLET_RE = /^[-–•*]\s+(.+)$/;
+export const BULLET_RE = /^(?:[-–*]\s+|•\s*)(.+)$/;
 const PROSE_BREAK_RE = ubRegExp(
   String.raw`^(?:(?:sted|mødested|adresse|lokation|tid|tidspunkt|dato|frist|deadline|sidste\s+frist|emne|bemærk|obs|nb|vigtigt|fra|til|kommentar|svar|pris|beløb|pakkeliste|lektier|forløb|opgave|info(?:rmation)?|generelt\s+om\s+ugen|til\s+kalenderen|klassens\s+kalender)\s*:|(?:generelt\s+om\s+ugen|til\s+kalenderen|klassens\s+kalender|vigtig\s+information|ugeplan|ugebrev|menuplan|madplan|ugemenu)(?:\s+[^\n:]{0,30})?\s*:?$|${SLOT_P}(?:\s|$)|\[?\d{4}-\d{2}-\d{2}${UB_END}|-{3,}$)`,
   "iu",
@@ -150,32 +212,56 @@ export const PACKING_COLON_HEADER_RE = ubRegExp(
 export const isProseBreakOrHeader = (line: string): boolean =>
   HARD_LINE_RES.some((r) => r.test(line)) || WDAY_HDR_RE.test(line);
 
-function keepBreak(prev: string, line: string): boolean {
+function isWrappedTimeTail(prev: string, line: string): boolean {
+  return (
+    /^[-–]\s*\d{1,2}(?:[:.]\d{2})?\.?$/.test(line) &&
+    /(?:kl\.?\s*)?\d{1,2}(?:[:.]\d{2})?$/i.test(prev)
+  );
+}
+
+function keepBreak(prev: string, line: string): "break" | "space" | "colon" {
+  if (isWrappedTimeTail(prev, line)) return "space";
   if (
-    HARD_LINE_RES.some((r) => r.test(prev)) ||
+    BARE_PACKING_HEADING_RE.test(prev) ||
+    BARE_PACKING_HEADING_RE.test(line) ||
     NEXT_BREAK_RES.some((r) => r.test(line)) ||
     (/[.!?:]$/.test(prev) && !ABBR_END_RE.test(prev)) ||
     WDAY_HDR_RE.test(prev) ||
     isAllCapsHeading(line) ||
     (isAllCapsHeading(prev) && !isAllCapsHeading(line))
   ) {
-    return true;
+    return "break";
   }
-  if (OPEN_END_RE.test(prev)) return false;
+  const prevOpen =
+    OPEN_END_RE.test(prev) || /[,;]$/.test(prev) || /\s[-–]$/.test(prev);
+  if (HARD_LINE_RES.some((r) => r.test(prev)) && !prevOpen) return "break";
+  if (prevOpen) return "space";
+  if (
+    isCalloutTitleBeforeBody(
+      prev,
+      line,
+      HARD_LINE_RES.some((r) => r.test(prev)) ||
+        WDAY_HDR_RE.test(line) ||
+        TABLE_HDR_RE.test(prev),
+    )
+  ) {
+    return "colon";
+  }
+  if (isBareSectionHeadingNoise(prev)) return "break";
   if (
     CAP_WDAY_RE.test(line) ||
     (!DATE_LEAD_RE.test(prev) &&
       WDAY_HDR_RE.test(line) &&
       (!/^d\./.test(line) || /:$/.test(line)))
   ) {
-    return true;
+    return "break";
   }
-  return (
+  const splitCue =
     /^[A-ZÆØÅ]/.test(line) &&
     ([ACTION_CUE_RE, SIGN_RE, HARD_DEADLINE_RE].some((r) => r.test(line)) ||
       isBioExcursionText(line) ||
-      WDAY_COLON_RE.test(prev))
-  );
+      WDAY_COLON_RE.test(prev));
+  return splitCue ? "break" : "space";
 }
 
 /** Joins soft single-`\n` line wraps in non-photo prose while keeping headings, bullets, and banners split. */
@@ -189,10 +275,78 @@ export function joinSoftProseLineWraps(text: string): string {
     if (!line) {
       out.push("");
       inPara = false;
-    } else if (!inPara || keepBreak(out[out.length - 1] ?? "", line)) {
+      continue;
+    }
+    const mode = inPara ? keepBreak(out[out.length - 1] ?? "", line) : "break";
+    if (mode === "break") {
       out.push(line);
       inPara = true;
-    } else out[out.length - 1] = `${out[out.length - 1]} ${line}`;
+    } else {
+      const sep = mode === "colon" ? ": " : " ";
+      out[out.length - 1] = `${out[out.length - 1]}${sep}${line}`;
+    }
   }
   return out.join("\n");
+}
+
+const BARE_PACKING_HEADING_RE = ubRegExp(
+  String.raw`^(?:pak(?:\s+(?:en\s+)?(?:god|lille|stor))?\s+(?:rygsæk(?:ken)?|taske(?:n)?|turrygsæk(?:ken)?|turtaske(?:n)?)|pak\s+i\s+(?:rygsækken|tasken|skoletasken|turrygsækken|turtasken)|husk\s+i\s+(?:tasken|rygsækken)|dette\s+skal\s+med\s+i\s+(?:tasken|rygsækken)|pakkeliste(?:\s+(?:til|for)\s+[\p{L}\d.\s-]{1,28})?|medbring\s+ikke\s+(?:dette|følgende)|hvad\s+skal\s+(?:blive\s+hjemme|med\s+i\s+tasken)|(?:vigtigt\s*[-–:]\s*)?(?:dette\s+)?må\s+ikke\s+medbringes|forbudte\s+ting(?:\s+(?:på|til|i)\s+[\p{L}\d.\s-]{1,28})?|ingen\s+(?:elektronik|slik|legetøj)(?:\s+(?:eller|og)\s+[\p{L}\d.\s-]{1,28})?)\s*[:.]?$`,
+  "i",
+);
+
+const PACKING_SUBBULLET_GEAR_RE = wordWrap(
+  "madpakke\\w*|drikkedunk\\w*|håndklæde\\w*|udetøj|regntøj|skiftetøj|termotøj|jakke\\w*|vinterjakke\\w*|flyverdragt\\w*|overtræksbukser\\w*|termoundertøj\\w*|gummistøvl\\w*|støvler\\w*|gåsko|hjemmesko|sokker\\w*|uldsokker\\w*|hue\\w*|vanter\\w*|handsker\\w*|sovepose\\w*|lagen\\w*|stræklagen\\w*|nattøj|sovedyr|lommelygte\\w*|toilettaske\\w*|tandbørste\\w*",
+);
+
+const PACKING_SUBBULLET_DATE_RE =
+  /(?:\d{1,2}[/.]\d{1,2}|(?<![\p{L}\d_])(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+dag|i\s+morgen|kl\.?\s*\d)(?![\p{L}\d_]))/iu;
+
+const PACKING_SUBBULLET_KEEP_RE = ubRegExp(
+  [
+    wordWrap([
+      "husk\\w*|medbring\\w*|medbragt|pak(?:ke|kes|ker)?|skal|bedes|er|bliver|fordel|tag(?:e|er)?|hav(?:e|er)?|give?r?",
+      "meld\\w*|tilmeld\\w*|afmeld\\w*|betal\\w*|indbetal\\w*|overfør\\w*|aflever\\w*|book\\w*|skriv\\w*|ring\\w*",
+      "aflyst|aflysning|lukket|ændr\\w*|møder|afgang|slutter|starter|åbner|komme?r?|går|kører|besøger|holder|samler|fejre\\w*",
+      "idrætstøj|gymnastiktøj|svømmetøj|badetøj|biblioteksbøger\\w*|chromebook|oplader|vinkelmåler|tegnetrekant|passer|lineal|lommeregner|ordbog|penalhus",
+      "konserves\\s*glas|genbrugsmaterialer|mælkekarton\\w*|toiletrull\\w*|æggebakk\\w*|guf|kostume|cykelhjelm",
+      "legetøjsdag\\w*|bamsedag\\w*|cykeldag\\w*|løbehjulsdag\\w*|udklædningsdag\\w*|pyjamasdag\\w*|nattøjsdag\\w*",
+      "udflugt\\w*|ekskursion\\w*|lejrskole\\w*|fødselsdag\\w*|foedselsdag\\w*|inviter\\w*|jule\\w*|fastelavn\\w*|lucia\\w*",
+      "sommerfest\\w*|vinterfest\\w*|skolefest\\w*|forældremøde\\w*|forældrefest\\w*|klassefest\\w*|fællesspisning\\w*",
+      "bedsteforældredag\\w*|forældrekaffe\\w*|forældrehygge\\w*|adventshygge\\w*|påskearrangement\\w*|trivselsarrangement\\w*",
+      "skovtur\\w*|teatertur\\w*|båltur\\w*|biograf\\w*|bio-?tur\\w*|museum|museet|naturcent\\w*|naturskol\\w*|skøjte\\w*|ishal\\w*|overnatning|forårsværksted\\w*|mobilepay|klassekasse",
+    ]).source,
+    String.raw`${UB_START}(?:box|boks)\s*(?:[:#-]\s*)?\d`,
+    String.raw`(?<![\p{L}\d]|\d\.)\d{1,5}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)${UB_END}`,
+    String.raw`${UB_START}\d{8}${UB_END}`,
+    String.raw`https?:\/\/`,
+  ].join("|"),
+  "i",
+);
+
+/** Returns true for standalone bare packing-list or verbless section headings lacking concrete items or dates. */
+export function isBarePackingSectionHeading(text: string): boolean {
+  const cleaned = text
+    .replace(/^[-–•*]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (
+    Boolean(cleaned) &&
+    (BARE_PACKING_HEADING_RE.test(cleaned) ||
+      isBareSectionHeadingNoise(cleaned))
+  );
+}
+
+/** Returns true for verbless, undated packing-list sub-bullet lines listing only general gear items. */
+export function isPackingSubbulletNoise(text: string): boolean {
+  const cleaned = text
+    .replace(/^[-–•*]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return false;
+  if (!PACKING_SUBBULLET_GEAR_RE.test(cleaned)) return false;
+  if (PACKING_SUBBULLET_DATE_RE.test(cleaned)) return false;
+  if (HARD_DEADLINE_RE.test(cleaned) || isBioExcursionText(cleaned)) {
+    return false;
+  }
+  return !PACKING_SUBBULLET_KEEP_RE.test(cleaned);
 }

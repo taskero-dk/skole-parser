@@ -1,9 +1,9 @@
 import { ACTION_CUE_RE, HARD_DEADLINE_RE, MENU_DOC_RE, MENU_SHOP_ONLY_RE, PHOTO_EVENT_CUE_RE, ROUTINE_HOMEWORK_RE, TOPIC_SPLIT_RE } from "./action-cues.ts";
 import { DEFAULT_CALENDAR_LOOKAHEAD_DAYS, IN_SCHOOL_VISITOR_RE, isActionableCalendarEntry, isSaveTheDateMereInfo, isWithinCalendarHorizon } from "./calendar-noise.ts";
 import { isBarePhotoHeaderAction, isBarePhotoHeaderLine } from "./governance-and-ocr-guards.ts";
-import { BLANK_FORM_OCR_RE, COZY_NOISE_RE, isProceedsToClassFundOnly, OPTIONAL_FLYER_RE, UNIT_PRICE_LINE_RE } from "./noise-recap-guards.ts";
+import { BLANK_FORM_OCR_RE, COZY_NOISE_RE, isProceedsToClassFundOnly, isWarmRecapLeadNoise, OPTIONAL_FLYER_RE, UNIT_PRICE_LINE_RE } from "./noise-recap-guards.ts";
 import { isStandingPolicyRule } from "./standing-rule-guard.ts";
-export { ACTION_CUE_RE, BLANK_FORM_OCR_RE, COZY_NOISE_RE, DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_DEADLINE_RE, IN_SCHOOL_VISITOR_RE, isActionableCalendarEntry, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isProceedsToClassFundOnly, isSaveTheDateMereInfo, isStandingPolicyRule, isWithinCalendarHorizon, MENU_DOC_RE, MENU_SHOP_ONLY_RE, OPTIONAL_FLYER_RE, PHOTO_EVENT_CUE_RE, ROUTINE_HOMEWORK_RE, TOPIC_SPLIT_RE, UNIT_PRICE_LINE_RE, };
+export { ACTION_CUE_RE, BLANK_FORM_OCR_RE, COZY_NOISE_RE, DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_DEADLINE_RE, IN_SCHOOL_VISITOR_RE, isActionableCalendarEntry, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isProceedsToClassFundOnly, isSaveTheDateMereInfo, isStandingPolicyRule, isWarmRecapLeadNoise, isWithinCalendarHorizon, MENU_DOC_RE, MENU_SHOP_ONLY_RE, OPTIONAL_FLYER_RE, PHOTO_EVENT_CUE_RE, ROUTINE_HOMEWORK_RE, TOPIC_SPLIT_RE, UNIT_PRICE_LINE_RE, };
 /** Shared noise guard for ONNX rescue candidates before scoring and before emission. */
 export declare function isOnnxCandidateNoise(segment: string, meta?: {
     date?: string | null;

@@ -42,7 +42,8 @@ const COMPOUND_TUR_PREFIXES = [
     "studie",
     "sfo-?",
 ].join("|");
-export const COMPOUND_TUR_SOURCE = `${UB_START}(?:${COMPOUND_TUR_PREFIXES})-?tur(?:en|e|ne)?${UB_END}|${UB_START}[a-zæøå]{2,}-tur(?:en|e|ne)?${UB_END}`;
+const NESTED_TUR_TAILS = "(?:gå|teater|bål|skov|cykel|kano|udflugts|ekskursions)tur";
+export const COMPOUND_TUR_SOURCE = `${UB_START}(?:${COMPOUND_TUR_PREFIXES})-?tur(?:en|e|ne)?${UB_END}|${UB_START}\\p{L}+${NESTED_TUR_TAILS}(?:en|e|ne)?${UB_END}|${UB_START}[a-zæøå]{2,}-tur(?:en|e|ne)?${UB_END}`;
 export const COMPOUND_TUR_RE = ubRegExp(COMPOUND_TUR_SOURCE, "i");
 export const EARLY_DISMISSAL_SOURCE = [
     ubWrap("tidligt\\s+fri"),
@@ -72,6 +73,7 @@ export const PROSE_EVENT_CUE_SOURCE = [
     SCHOOL_CLOSURE_DAY_SOURCE,
     CAMP_RETURN_CUE_SOURCE,
     CLOSING_EVENT_SOURCE,
+    ubWrap("hyggeaften(?:en)?"),
 ].join("|");
 const PROSE_EVENT_CUE_RE = ubRegExp(PROSE_EVENT_CUE_SOURCE, "i");
 const SINGLE_WEEKDAY_RE = wordWrap([

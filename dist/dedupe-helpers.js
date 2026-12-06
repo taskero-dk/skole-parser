@@ -211,6 +211,15 @@ export function pickPreferredQuote(winnerQuote, loserQuote) {
     }
     return winnerQuote;
 }
+function hasTimeAndPlace(timePlace) {
+    if (!timePlace)
+        return false;
+    const time = findTimeExpression(timePlace);
+    if (!time)
+        return false;
+    const rest = timePlace.replace(time, "").replace(/[\s,·|–-]+/g, "");
+    return rest.length >= 3;
+}
 export function richnessScore(a) {
     let score = isNoisyOcrDumpQuote(a.quote)
         ? -60
@@ -218,7 +227,7 @@ export function richnessScore(a) {
     if (a.deadline)
         score += 200;
     if (a.timePlace)
-        score += 80;
+        score += hasTimeAndPlace(a.timePlace) ? 130 : 80;
     if (a.rsvpPhone)
         score += 100;
     if (a.mobilePayBox)
@@ -227,10 +236,16 @@ export function richnessScore(a) {
         score += 60;
     if (a.url)
         score += 60;
+    if (a.type === "tur" ||
+        a.type === "aendring" ||
+        a.type === "foedselsdag" ||
+        a.type === "betaling") {
+        score += 50;
+    }
     if (a.title.endsWith("…"))
-        score -= 40;
+        score -= 8;
     else if (a.title.length >= 20)
-        score += 30;
+        score += 10;
     return score;
 }
 const GENERIC_INVITE_PROSE_RE = wordWrap([

@@ -1,23 +1,16 @@
-import { HARD_DEADLINE_RE } from "./action-cues.js";
+import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./action-cues.js";
 import { extractMobilePayBox } from "./contact-extractors.js";
-import { AULA_POST_META_LINE_RE, extractExplicitDates, isNonDateDotPrefixBefore, isNonDateSlashUnitAfter, parseDanishDate, parseIsoParts, } from "./danish-date.js";
+import { extractExplicitDates, parseIsoParts } from "./danish-date.js";
 import { INVITATION_FLYER_CUE_RE } from "./flyer-poster-title.js";
+import { extractNonDeadlineEventDates, SU_DOTS_MASK_RE, unmaskDateScan as unmask, } from "./flyer-rsvp-reconcile.js";
 import { isProceedsToClassFundOnly } from "./noise-recap-guards.js";
-import { isPlausibleDotTimeRange } from "./ocr-clean.js";
-import { maskProseClockTimes } from "./ocr-place-time.js";
+import { findTimeExpression } from "./ocr-clean.js";
 import { BULLET_RE, CAP_WDAY_RE, isProseBreakOrHeader, joinSoftProseLineWraps, PACKING_COLON_HEADER_RE, } from "./pdf-layout-normalize.js";
 import { isBioExcursionText } from "./skema-rules.js";
-import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.js";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 export { buildInvitationPosterTitle, extractAllCapsPosterMedbringTitle, extractBirthdaySender, INVITATION_FLYER_CUE_RE, joinSoftPosterLineWraps, LEADING_DECORATIVE_EMOJI_RE, stripLeadingEmojiAndInviteBoilerplate, } from "./flyer-poster-title.js";
+export { extractNonDeadlineEventDates };
 export const SIGN_OFF_PARA_RE = /^(?:mange\s+hilsner|kærlig\s+hilsen|venlig\s+hilsen|de\s+bedste\s+hilsner|hilsner|hilsen|mvh(?![\p{L}\d_])|kh(?![\p{L}\d_])|dbh(?![\p{L}\d_])|fra(?=\s*[:,-]?\s*(?:\n\s*)?[A-ZÆØÅ][a-zæøå]{1,24}\s*[!.]?\s*$))/iu;
-const DEADLINE_LEAD_RE = /(?:s\.?\s*u\.?|senest|svar\s+udbedes|sidste\s+frist|frist|deadline|tilmelding(?:\s+senest)?|inden)(?![\p{L}\d_])/iu;
-const MONTH_NAME_ALT = "januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec";
-const EXPLICIT_DATE_TOKEN_RE = ubRegExp(String.raw `${UB_START}\d{4}-\d{2}-\d{2}${UB_END}|(?:^|[^\d])(\d{1,2}\/\d{1,2}(?:\/\d{2,4}|-(?:[2-9]\d|\d{4})(?![/.]\d))?)(?=$|[^\d])|(?:d\.\s*)?\d{1,2}\.?\s+(?:${MONTH_NAME_ALT})\.?(?:\s+\d{4})?(?=$|[^\p{L}\d_])|(?:^|[^\d])(?:[Dd]\.\s*)?\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\.?(?=$|[^\d:])`, "gi");
-const SU_DOTS_MASK_RE = /(?<![\p{L}\d_])s\.\s*u(?:\.|(?![\p{L}\d_]))/giu;
-const MASKED_DOT_ABBR_RE = /(?<![\p{L}\d_])(su|d|kl|nr|ca|evt|pga|bl\.a|f\.eks)\./giu;
-const BARE_DOT_TIME_RANGE_SCAN_RE = /(?<![\d.])(2[0-3]|[01]?\d)\.(\d{2})(\s*(?:[-–—]|til)\s*)(2[0-3]|[01]?\d)\.(\d{2})(?![\d./])/gi;
-const KL_OR_FRA_TIME_RE = /(?<![\p{L}\d_])(?:kl\.?\s*|fra\s+)\d{1,2}[.:]\d{2}(?:\s*[-–]\s*\d{1,2}[.:]\d{2})?/giu;
-const BARE_COLON_TIME_RANGE_RE = /(?<![\p{L}\d_])\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?(?![\p{L}\d_])/gu;
 const KLASSEKASSE_OR_MP_RE = /(?<![\p{L}\d_])(?:klassekasse|mobilepay)(?![\p{L}\d_])/iu;
 const PAYMENT_FLYER_CUE_RE = /(?<![\p{L}\d_])(?:(?:klassekasse\w*|mobilepay|indbetal\w*|betal(?:ing|es)?)(?![\p{L}\d_])|(?:pris|beløb)\s*:\s*\d)/iu;
 const SECONDARY_PACK_CUE_RE = /(?<![\p{L}\d_])(?:medbring\w*|pakkeleg)(?![\p{L}\d_])/iu;
@@ -30,71 +23,7 @@ const FOLLOW_UP_PAY_RE = /^(?:pengene\s+går\s+til(?![\p{L}\d_])|(?:beløb(?:et)
 export const PAY_TOPIC_CONTEXT_RE = /(?<![\p{L}\d_])(?:klassekasse\w*|klassegave\w*|betaling\w*|lejrskole\w*|mobilepay|samler\s+ind|indsamling\w*|julekurv\w*|fælles\s*(?:jule|afskeds)?gave\w*|julegave\w*|afskedsgave\w*)(?![\p{L}\d_])/iu;
 const PACK_STOP_RE = /(?<![\p{L}\d_])(?:mobilepay|betal\w*|indbetal\w*|overfør\w*|klassekasse\w*|tilmelding|aflyst|lukket)(?![\p{L}\d_])|\d+\s*(?:,-|kr\.?|dkk)(?![\p{L}\d_])/iu;
 const FOLLOW_UP_NEG_BRING_RE = /(?<![\p{L}\d_])skal\s+(?:alligevel\s+|dog\s+|heller\s+)?ikke(?![\p{L}\d_]).*(?<![\p{L}\d_])medbring/iu;
-const FOLLOW_UP_CANCEL_RE = /(?<![\p{L}\d_])(?:ingen\s+(?:idræt|svømning|gymnastik)|aflyst|lukket)(?![\p{L}\d_])/iu;
-function blankClockTimesForDateScan(line) {
-    const blank = (m) => " ".repeat(m.length);
-    return maskProseClockTimes(line)
-        .replace(KL_OR_FRA_TIME_RE, blank)
-        .replace(BARE_DOT_TIME_RANGE_SCAN_RE, (m, ...a) => {
-        const at = (k) => String(a[k] ?? "");
-        const [off, s] = [Number(a[5] ?? 0), at(6)];
-        const ok = isPlausibleDotTimeRange(at(0), at(1), at(3), at(4), s.slice(Math.max(0, off - 12), off), s.slice(off + m.length, off + m.length + 6));
-        return ok ? blank(m) : m;
-    })
-        .replace(BARE_COLON_TIME_RANGE_RE, blank);
-}
-const lastClause = (s) => s.replace(/.*[.!?;|]/, "").replaceAll("\uE000", ".");
-const unmask = (s) => s.replaceAll("\uE000", ".");
-const PHONE_TGT_RE = /^\s*(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)(?![\p{L}\d_])/iu;
-const SKIP_DATE_LINE_RE = /^(?:afsendt|publiceret)\s*:/i;
-/** Collects distinct explicit non-deadline event ISO dates from a flyer/slip. */
-export function extractNonDeadlineEventDates(text, todayIso) {
-    const seen = [];
-    let prevPending = false;
-    for (const rawLine of text.split(/\r?\n/)) {
-        const trimmed = rawLine.trim();
-        if (!trimmed ||
-            SKIP_DATE_LINE_RE.test(trimmed) ||
-            AULA_POST_META_LINE_RE.test(trimmed)) {
-            prevPending = false;
-            continue;
-        }
-        const masked = blankClockTimesForDateScan(trimmed)
-            .replace(SU_DOTS_MASK_RE, (m) => m.replace(/\./g, "\uE000").replace(/\s+/g, ""))
-            .replace(MASKED_DOT_ABBR_RE, "$1\uE000")
-            .replace(/(?<=\d)\.(?=\s|$)/g, "\uE000");
-        let [lastBoundary, lineDates] = [0, 0];
-        EXPLICIT_DATE_TOKEN_RE.lastIndex = 0;
-        for (const m of masked.matchAll(EXPLICIT_DATE_TOKEN_RE)) {
-            const full = m[0] ?? "";
-            const token = unmask(m[1] ?? full).trim();
-            const idx = m.index ?? 0;
-            const t0 = idx + (/^\D/.test(full) ? 1 : 0);
-            const before = unmask(masked.slice(Math.max(0, t0 - 20), t0));
-            const after = unmask(masked.slice(idx + full.length));
-            if (/^\d{1,2}\/\d{1,2}$/.test(token) && isNonDateSlashUnitAfter(after))
-                continue;
-            if (/^\d{1,2}\.\d{1,2}/.test(token) && isNonDateDotPrefixBefore(before))
-                continue;
-            const iso = parseDanishDate(token, todayIso);
-            if (!iso)
-                continue;
-            const slice = masked.slice(lastBoundary, idx);
-            const dl = DEADLINE_LEAD_RE.test(lastClause(slice)) ||
-                (lineDates === 0 && !/[.!?;|]/.test(slice) && prevPending) ||
-                PHONE_TGT_RE.test(after);
-            lineDates += 1;
-            lastBoundary = idx + full.length;
-            if (!dl && !seen.includes(iso))
-                seen.push(iso);
-        }
-        prevPending =
-            lineDates === 0 &&
-                DEADLINE_LEAD_RE.test(lastClause(masked.slice(lastBoundary))) &&
-                !/[.!?]$/.test(trimmed);
-    }
-    return seen;
-}
+const FOLLOW_UP_CANCEL_RE = /(?<![\p{L}\d_])(?:ingen\s+(?:idræt|svømning|gymnastik|udeskole)|aflyst|aflysning|udgår|lukket|lukkedag\w*|lukker\s+tidligt)(?![\p{L}\d_])/iu;
 /** Returns true when a photo slip is a single cohesive invitation/poster (<= 1 event date, no klassekasse or payment+pack split). */
 export function isSingleCohesiveInvitationFlyer(text, todayIso = "2026-11-29") {
     if (!INVITATION_FLYER_CUE_RE.test(text) || KLASSEKASSE_OR_MP_RE.test(text))
@@ -218,12 +147,100 @@ export function coalesceParagraphs(rawParas, isPhoto) {
         }
         const tail = prev?.split(/(?<=[.!?])\s+|\r?\n/).at(-1) ?? "";
         const lead = cur.split(/\r?\n/)[0]?.trim() ?? "";
-        if (prev && isPaymentTopicFollowUp(tail, lead))
+        const flatCur = cur.replace(/\s*\n\s*/g, " ").trim();
+        const isShortFollow = !isPhoto &&
+            cur.split(/\r?\n/).length <= 3 &&
+            (VENUE_LEAD_LINE_RE.test(lead) || flatCur.length <= 120) &&
+            isEventFollowUpForParent(tail, flatCur);
+        if (prev && (isPaymentTopicFollowUp(tail, lead) || isShortFollow))
             paras[paras.length - 1] = `${prev}\n${cur}`;
         else
             paras.push(cur);
     }
-    return paras;
+    return isPhoto ? paras : paras.map(foldFollowUpLinesInPara);
+}
+const VENUE_COLON_RE = /(?:^|[^\p{L}])(?:mødested|sted|adresse|lokation)\s*:$/iu;
+const VENUE_LEAD_LINE_RE = /^(?:mødested|sted|adresse|lokation)\s*:\s*\S/i;
+const WDAY_FU_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+dag|i\\s+morgen");
+const ANAPH_CANCEL_S = `(?:${UB_START}(?:skal|behøver|må)\\s+(?:alligevel\\s+|dog\\s+|heller\\s+)?ikke\\s+(?:at\\s+)?medbring\\w*|${UB_START}skal\\s+ikke\\s+med${UB_END}|${UB_START}i\\s+stedet${UB_END}|${UB_START}derfor\\s+skolefri${UB_END}|${UB_START}denne\\s+(?:dag|mandag|tirsdag|onsdag|torsdag|fredag)${UB_END}[^.!?\\n]{0,60}${UB_START}(?:skolefri|almindelig\\s+(?:dansk|matematik|undervisning)|ikke\\s+(?:medbring\\w*|have${UB_END}|tage${UB_END}))${UB_END})`;
+const DRESS_FU_S = `^(?:børnene|eleverne|alle(?:\\s+(?:børn|elever))?)\\s+(?:bedes|skal)\\s+(?:komme|møde(?:\\s+op)?)\\s+i\\s+[^\\n.!?]{2,60}${UB_START}denne\\s+(?:morgen|dag|formiddag|eftermiddag|aften)${UB_END}`;
+const PACK_FU_S = `^(?:alle(?:\\s+(?:børn\\w*|elever\\w*))?(?:\\s+i\\s+\\d+\\.[a-zæøå])?|børnene|eleverne|hver\\s+(?:elev|familie|deltager)|hvert\\s+barn)\\s+(?:skal|bedes|må(?:\\s+(?:meget|rigtig))?\\s+gerne)\\s+(?:medbring\\w*|have(?:\\s+[\\p{L}\\d,-]+){1,10}\\s+med)${UB_END}`;
+const [ANAPH_CANCEL_RE, DRESS_FU_RE, PACK_FU_RE] = [
+    ubRegExp(ANAPH_CANCEL_S, "i"),
+    ubRegExp(DRESS_FU_S, "i"),
+    ubRegExp(PACK_FU_S, "i"),
+];
+const NO_BRING_DAY_RE = /^(?:børnene|eleverne|de)\s+(?:behøver|skal)\s+(?:heller\s+)?ikke\s+(?:at\s+)?(?:tage|medbringe|have)\s+[^\n.!?]{2,55}\s+denne\s+dag\.?$/i;
+const SHORT_HUSK_FU_RE = /^husk\s+(?!(?:at\s+)?(?:melde|tilmeld|svar|betal|indbetal|overfør|frist|deadline|altid|at\s+give))[^.!?\n]{3,55}\.?$/i;
+const TRIP_FU_RE = wordWrap("skovtur\\w*|udflugt\\w*|juleudflugt\\w*|ekskursion\\w*|lejrskole\\w*|båltur\\w*|snobrød|svømme\\w*|skøjte\\w*|udeskole|besøg\\s+(?:på|ved|hos)");
+const SOC_FU_RE = wordWrap("julefrokost\\w*|påskefrokost\\w*|sommerfest\\w*|klassefest\\w*|fællesspisning\\w*|nissedag\\w*|forældrekaffe\\w*|forældrehygge\\w*|adventshygge\\w*|juleafslutning\\w*|lucia\\w*");
+function isEventFollowUpForParent(prev, cur) {
+    if (!prev || !cur || /\?\s*$/.test(prev))
+        return false;
+    if (HARD_DEADLINE_RE.test(cur) ||
+        /\d{8}|https?:\/\//i.test(cur) ||
+        PACK_STOP_RE.test(cur) ||
+        extractExplicitDates(cur, "2026-12-01").length > 0)
+        return false;
+    const pDates = extractExplicitDates(prev, "2026-12-01");
+    const hasDT = pDates.length > 0 || findTimeExpression(prev) !== null;
+    const isPar = ACTION_CUE_RE.test(prev) ||
+        isBioExcursionText(prev) ||
+        SOC_FU_RE.test(prev);
+    const s0 = cur.split(/(?<=[.!?])\s+/)[0] ?? cur;
+    const okVenue = s0.length <= 65 && VENUE_LEAD_LINE_RE.test(s0);
+    if (okVenue && !ACTION_CUE_RE.test(s0) && (hasDT || isPar))
+        return true;
+    if (FOLLOW_UP_CANCEL_RE.test(prev) && ANAPH_CANCEL_RE.test(cur))
+        return true;
+    if (prev.length >= 20 && NO_BRING_DAY_RE.test(cur))
+        return true;
+    if (pDates.length > 0 && DRESS_FU_RE.test(cur))
+        return true;
+    const okP = cur.length <= 120 &&
+        !WDAY_FU_RE.test(cur) &&
+        hasDT &&
+        !PACK_STOP_RE.test(prev) &&
+        isPar;
+    const okShort = cur.length <= 65 && TRIP_FU_RE.test(prev);
+    return (okP && (PACK_FU_RE.test(cur) || (okShort && SHORT_HUSK_FU_RE.test(cur))));
+}
+function foldFollowUpLinesInPara(para) {
+    if (!para.includes("\n"))
+        return para;
+    const out = [];
+    for (const raw of para.split("\n")) {
+        const line = raw.trim();
+        const prev = out[out.length - 1];
+        const colonMeta = prev &&
+            VENUE_COLON_RE.test(line) &&
+            (ACTION_CUE_RE.test(prev) ||
+                isBioExcursionText(prev) ||
+                findTimeExpression(prev) !== null);
+        if (prev &&
+            line &&
+            !BULLET_RE.test(line) &&
+            !isProseBreakOrHeader(prev) &&
+            (VENUE_COLON_RE.test(prev) ||
+                colonMeta ||
+                isEventFollowUpForParent(prev, line))) {
+            out[out.length - 1] = `${prev} ${line}`;
+        }
+        else if (line)
+            out.push(line);
+    }
+    return out.join("\n");
+}
+function mergeTrailingEventMetadataSentences(sentences) {
+    const out = [];
+    for (const cur of sentences) {
+        const prev = out[out.length - 1];
+        if (prev && isEventFollowUpForParent(prev, cur))
+            out[out.length - 1] = `${prev} ${cur}`;
+        else
+            out.push(cur);
+    }
+    return out;
 }
 /** Splits prose into Danish sentences while joining soft line wraps and preserving abbreviations like d., kl., s.u., kr. */
 export function splitSentencesPreservingDanish(text) {
@@ -232,11 +249,12 @@ export function splitSentencesPreservingDanish(text) {
         .replace(SU_DOTS_MASK_RE, (m) => m.replace(/\./g, p).replace(/\s+/g, ""))
         .replace(SENTENCE_ABBR_MASK_RE, `$1${p}`)
         .replace(ORDINAL_MONTH_MASK_RE, `$1${p}`);
-    return masked
+    const raw = masked
         .split(/(?<=[.!?])\s+(?=[A-ZÆØÅ0-9\p{Extended_Pictographic}])|\n+/u)
         .flatMap((s) => s.split(CLAUSE_SPLIT_RE))
         .map((s) => unmask(s).trim())
         .filter(Boolean);
+    return mergeTrailingEventMetadataSentences(raw);
 }
 const SHORT_BRING_RE = /^(?:husk\s+(?!at\s+(?:betale|tilmelde|melde|svare))|medbring)/i;
 /** Returns true when a photo line is a direct follow-up (deadline, purpose, negated packing, payment detail, or short bring item). */

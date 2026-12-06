@@ -11,6 +11,9 @@ const DEADLINE_CONT_START_RE = ubRegExp(String.raw `^(?:indbetales|betales|deadl
 const DEADLINE_CONT_TOPIC_RE = wordWrap("månedsopgave|opgave|tilmelding|seddel|skema|samtaleark|skole-?hjem|samtale|klassekasse|klassegave|betaling|lejrskole|mobilepay|kr\\.?");
 const BRING_CONT_BLOCK_RE = ubRegExp(String.raw `${UB_START}(?:klassekasse|betal\w*|indbetal\w*|mobilepay|s\.?\s*u\.?|senest|tilmelding|svar\s+udbedes)${UB_END}|\d+\s*(?:kr\.?|,-|dkk)`, "i");
 export function isBringContinuation(segment, prevSegment) {
+    if (/^(?:medbring|tag)\s+ikke(?![\p{L}\d_])/iu.test(segment)) {
+        return false;
+    }
     const startsGroupBring = /^(?:(?:alle|eleverne|børnene|hvert\s+barn)\s+(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)|hver\s+(?:familie|elev|deltager)\s+(?:medbring\w*|(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)))/i.test(segment);
     const startsDirectBring = /^(?:medbring|tag\s+\S+\s+med|husk\s+(?:at\s+)?medbring|husk\s+(?!at\s+(?:betale|tilmelde|melde|svare)))/i.test(segment);
     if (!startsDirectBring && !startsGroupBring) {

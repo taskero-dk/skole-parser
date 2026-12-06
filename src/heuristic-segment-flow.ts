@@ -41,6 +41,9 @@ export function isBringContinuation(
   segment: string,
   prevSegment: string,
 ): boolean {
+  if (/^(?:medbring|tag)\s+ikke(?![\p{L}\d_])/iu.test(segment)) {
+    return false;
+  }
   const startsGroupBring =
     /^(?:(?:alle|eleverne|børnene|hvert\s+barn)\s+(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)|hver\s+(?:familie|elev|deltager)\s+(?:medbring\w*|(?:skal|bedes)\s+(?:medbring|have|tage(?:\s+\S+)?\s+med)))/i.test(
       segment,

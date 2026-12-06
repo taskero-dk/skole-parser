@@ -22,6 +22,7 @@ import {
   ACTION_CUE_RE,
   isBarePhotoHeaderLine,
   isProceedsToClassFundOnly,
+  isWarmRecapLeadNoise,
   PHOTO_EVENT_CUE_RE,
   TOPIC_SPLIT_RE,
 } from "./noise-filters.ts";
@@ -79,8 +80,8 @@ export function groupCohesiveBlocks(
   let current: string[] = [];
 
   for (const line of lines) {
-    const cleanLine = line.replace(/^[-*•]\s+/, "");
-    const startsBullet = /^[-*•]\s+/.test(line);
+    const cleanLine = line.replace(/^(?:[-*]\s+|•\s*)/, "");
+    const startsBullet = /^(?:[-*]\s+|•\s*)/.test(line);
     const startsNewTopic =
       TOPIC_SPLIT_RE.test(line) ||
       isPaymentPackSplitLine(cleanLine, current, PHOTO_EVENT_CUE_RE.test(line));
@@ -122,6 +123,15 @@ export function groupCohesiveBlocks(
       lineEventDates.length > 0 &&
       lineEventDates.some((d) => !curEventDates.includes(d)) &&
       !/^\s*(?:eller|samt|og)\s+\d/i.test(cleanLine);
+    const startsDatedAfterNoiseLead =
+      isPhoto &&
+      prevEndedSentence &&
+      curEventDates.length === 0 &&
+      lineEventDates.length > 0 &&
+      !PAY_TOPIC_CONTEXT_RE.test(curJoined) &&
+      !ACTION_CUE_RE.test(curJoined) &&
+      !isBioExcursionText(curJoined) &&
+      isWarmRecapLeadNoise(curJoined);
 
     if (
       current.length > 0 &&
@@ -129,6 +139,7 @@ export function groupCohesiveBlocks(
       (startsBullet ||
         startsNewTopic ||
         startsDistinctDateEvent ||
+        startsDatedAfterNoiseLead ||
         startsUppercaseActionAfterOpenLine ||
         (prevEndedSentence &&
           (ACTION_CUE_RE.test(line) || isBioExcursionText(line))))

@@ -29,3 +29,5 @@ export declare function isPureVikarStaffingNoise(text: string, hasActionCue: boo
 export declare function isProceedsToClassFundOnly(text: string): boolean;
 /** Strips `klassekasse*`/`indsamling*` tokens when evaluating non-fund action cues. */
 export declare function stripClassFundWords(text: string): string;
+/** True when a multi-line photo intro is an explicit past recap, cozy greeting, or no-news lead rather than a flyer title. */
+export declare function isWarmRecapLeadNoise(text: string): boolean;

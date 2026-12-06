@@ -78,7 +78,7 @@ const DIACRITIC_RULES: Array<
   ],
   [
     ubRegExp(
-      String.raw`${UB_START}([äãàăáâ])(rs|rgange?|ben[t]?|bner|bne|bning\w*)${UB_END}`,
+      String.raw`${UB_START}([äãàăáâ])(rs|rgange?|ben[t]?|bner|bne|bning\w*|park\w*|lund\w*|gade\w*|vej\w*|land\w*|mark\w*|sø\w*|dal\w*|skov\w*|havn\w*)${UB_END}`,
       "gi",
     ),
     (_, c, t) => `${toAa(c)}${t}`,
@@ -250,6 +250,13 @@ const FOLD_AND_DROPPED_LETTER_RULES: Array<
   asciiWordRule("modetid(en|er|erne)?", "mødetid"),
   asciiWordRule("skojt(\\w*)", "skøjt"),
   asciiWordRule("skejte(hal\\w*|bane\\w*|dag\\w*|tur\\w*|r)?", "skøjte"),
+  [
+    ubRegExp(
+      String.raw`(${UB_START}(?:invitation|inviterer|fødselsdag|fylder|gaveønske\w*)[^\n.!?]{0,40}\d{1,2}\s+)(ar)(s?${UB_END})`,
+      "gi",
+    ),
+    (_, pre, ar, tail) => `${pre}${ar === "AR" ? "ÅR" : "år"}${tail}`,
+  ],
 ];
 
 function applyRuleList(

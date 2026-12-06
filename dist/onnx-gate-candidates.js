@@ -7,38 +7,22 @@ import { advanceSegmentDateState, isCohesiveBirthdayDocument, mergeBlockContinua
 import { isLlmNoiseAction, isOnnxCandidateNoise, isProceedsToClassFundOnly, MENU_DOC_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
 import { findTimeExpression } from "./ocr-clean.js";
 import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
-import { classifyItemType, normalizeLlmOutput } from "./post-layer.js";
+import { collectCancelledActionDates, isCoveredByExisting, isTripOrPackBlockedByCancellation, mapOnnxLabelToItemType, } from "./onnx-rescue-guards.js";
+import { normalizeLlmOutput } from "./post-layer.js";
 import { prepareTextChunks } from "./pre-layer.js";
 import { buildTitleFromSegment, extractRsvpPaySnippet, extractTimePlace, formatTitleWithSubjectHint, groupCohesiveBlocks, snapTruncatedPrefix, } from "./segment-helpers.js";
-import { hasConcreteActionAnchor, isSpecialBringDayCovered, isStandingPolicyRule, } from "./standing-rule-guard.js";
+import { hasConcreteActionAnchor, isStandingPolicyRule, } from "./standing-rule-guard.js";
 import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const MAX_RESCUE_CANDIDATES = 16;
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw `${UB_START}uge\s*\d+`, "i");
-function normSnippet(raw) {
-    return raw.toLowerCase().replace(/\s+/g, " ").trim();
-}
-function isCoveredByExisting(seg, existingActions) {
-    const normSeg = normSnippet(seg);
-    if (normSeg.length < 14)
-        return true;
-    const segHead = normSeg.slice(0, Math.min(28, normSeg.length));
-    return existingActions.some((a) => {
-        const q = normSnippet(a.quote || a.title);
-        if (!q)
-            return false;
-        const qHead = q.slice(0, Math.min(28, q.length));
-        if (q.includes(segHead) || normSeg.includes(qHead))
-            return true;
-        return isSpecialBringDayCovered(seg, `${a.title} ${a.quote}`);
-    });
-}
 /** Extracts uncaptured Danish prose/post segments as candidates for CPU ONNX recall rescue. */
 export function extractOnnxRescueCandidates(rawText, options, existingActions) {
     const source = options.source ?? "prose";
     if (source === "calendar" || source === "timetable")
         return [];
+    const cancelledDates = collectCancelledActionDates(existingActions, options.child);
     const anchorToday = options.publishedDateIso ?? options.today;
     const isStaleDoc = Boolean(source !== "photo" &&
         options.publishedDateIso &&
@@ -137,6 +121,8 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
             if (isCoveredByExisting(clean, existingActions))
                 continue;
             const candEffectiveDate = candOwnDate ?? (candDl ? null : inheritedDate);
+            if (isTripOrPackBlockedByCancellation(candEffectiveDate, mapOnnxLabelToItemType("pakke", clean), cancelledDates))
+                continue;
             const candTimeRange = findTimeExpression(clean) === null
                 ? resolveTimeRange(candEffectiveDate, paraIndex)
                 : null;
@@ -151,20 +137,6 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
         }
     }
     return candidates;
-}
-function mapOnnxLabelToItemType(label, seg) {
-    const heuristicType = classifyItemType(seg);
-    if (heuristicType === "aendring" ||
-        heuristicType === "tur" ||
-        heuristicType === "betaling" ||
-        heuristicType === "foedselsdag") {
-        return heuristicType;
-    }
-    if (label === "aendring")
-        return "aendring";
-    if (label === "pakke")
-        return "husk";
-    return "svarfrist";
 }
 /** Applies ONNX CPU gate scores for precision shielding and recall rescue over heuristic actions. */
 export function applyOnnxGateToActions(params) {
@@ -200,6 +172,7 @@ export function applyOnnxGateToActions(params) {
         kept.push(action);
     }
     const anchorToday = params.options.publishedDateIso ?? params.options.today;
+    const keptCancelledDates = collectCancelledActionDates(kept, params.options.child);
     const rescueItems = [];
     const rescueCands = params.rescueCandidates ?? [];
     const rescueScores = params.rescueGateScores ?? [];
@@ -215,6 +188,8 @@ export function applyOnnxGateToActions(params) {
         const deadline = extractDeadlineFromText(cand.segment, anchorToday, params.options.weekStartIso);
         const itemType = mapOnnxLabelToItemType(score.label, cand.segment);
         const nonDeadlineDate = pickNonDeadlineSegmentDate(cand.segment, explicitDates, deadline, anchorToday) ?? (deadline ? null : cand.inheritedDate);
+        if (isTripOrPackBlockedByCancellation(nonDeadlineDate, itemType, keptCancelledDates))
+            continue;
         const baseTimePlace = extractTimePlace(cand.segment);
         const timePlace = itemType === "tur" || itemType === "husk"
             ? mergeTimeRangeIntoTimePlace(baseTimePlace, cand.inheritedTimeRange ?? null, findTimeExpression(cand.segment) !== null)

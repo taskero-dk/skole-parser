@@ -10,23 +10,36 @@ import {
   wordWrap,
 } from "./unicode-boundary.ts";
 
-const BUS_GROUP_SUBJ = String.raw`(?:\d\.?\s*[a-zæøå]|klassen|børnene|eleverne|gruppen|vi)`;
-const BUS_V2_SUBJ = String.raw`(?:(?:hele|alle)\s+)?(?:\d\.?\s*[a-zæøå]|klassen|børn(?:ene)?|eleverne|gruppen|vi)`;
+const BUS_GROUP_SUBJ = String.raw`(?:(?:hele|alle)\s+)?(?:\d\.?\s*[a-zæøå]|klassen|børn(?:ene)?|eleverne|gruppen|stuen|børnehaven|vuggestuen|sfo(?:'?en)?|klubben|årgangen|\d\.?\s*årgang|holdet|vi)`;
+const BUS_V2_SUBJ = BUS_GROUP_SUBJ;
 const SAME_SENT = String.raw`(?:[^.!?\n]|\.(?!\s+[A-ZÆØÅ]|$))`;
 
-export const OUTAGE_CHANGE_CUE_SOURCE = ubWrap(
-  "ude\\s+af\\s+drift|(?:af)?spærret|el-?eftersyn|ingen\\s+madpakke(?:r|n|rne)?",
-);
+export const OUTAGE_CHANGE_CUE_SOURCE = [
+  ubWrap(
+    "ude\\s+af\\s+drift|(?:af)?spærret|el-?eftersyn|ingen\\s+madpakke(?:r|n|rne)?",
+  ),
+  ubWrap(
+    "(?:kantine[ns]?|skolekøkken(?:et)?|køkken(?:et)?|svømmehal(?:len)?|idrætshal(?:len)?|sportshal(?:len)?|bibliotek(?:et)?|skolebibliotek(?:et)?)\\s+(?:er\\s+)?lukke[rt]",
+  ),
+  ubWrap(
+    "lukker\\s+(?:kantine[ns]?|skolekøkken(?:et)?|køkken(?:et)?|svømmehal(?:len)?|idrætshal(?:len)?)",
+  ),
+].join("|");
 
 export const EXTRA_EXCURSION_CUE_SOURCE = [
   ubWrap(
-    `${BUS_GROUP_SUBJ}\\s+(?:tager|kører)\\s+(?:med\\s+)?(?:bussen|i\\s+bus)`,
+    `${BUS_GROUP_SUBJ}\\s+(?:tager|kører)\\s+(?:(?:med|i)\\s+(?:bus(?:sen)?|tog(?:et)?|rutebil(?:en)?)|ud\\s+til)`,
   ),
   ubWrap(
-    `(?:tager|kører)\\s+${BUS_V2_SUBJ}\\s+(?:med\\s+)?(?:bussen|i\\s+bus)`,
+    `(?:tager|kører)\\s+${BUS_V2_SUBJ}\\s+(?:(?:med|i)\\s+(?:bus(?:sen)?|tog(?:et)?|rutebil(?:en)?)|ud\\s+til|tog(?:et)?\\s+til)`,
   ),
-  ubWrap(`cykler\\s+(?:${SAME_SENT}{0,20})?ud\\s+til`),
-  `${UB_START}besøger\\s+${SAME_SENT}{0,25}akvariet${UB_END}`,
+  `${UB_START}tager\\s+${SAME_SENT}{2,60}?\\s+afsted\\s+til${UB_END}(?!\\s+(?:at|hjem|ferie\\w*|kl\\.?|d\\.?)\\s*${UB_END})`,
+  `${UB_START}(?:vinter|jule|forårs|sommer)koncert\\w*\\s+(?:i|på)\\s+${SAME_SENT}{0,25}\\p{L}*kirke\\w*${UB_END}`,
+  `${UB_START}cykler\\s+(?:${SAME_SENT}{0,25})?(?:ud\\s+)?til${UB_END}(?!\\s+(?:at|hjem|skole\\w*|sfo\\w*)${UB_END})`,
+  `${UB_START}besøger\\s+${SAME_SENT}{0,25}(?:akvariet|planetariet|eksperimentariet|experimentarium|besøgsgård\\w*|fjordcentr\\w*|børnekulturhus\\w*)${UB_END}`,
+  ubWrap(
+    "atletikstævne\\w*|svømmestævne\\w*|sportsstævne\\w*|idrætsstævne\\w*|besøgsgård\\w*|børnekulturhus\\w*|kulturbiograf\\w*|bowlinghal\\w*|teaterforestilling\\w*|planetariet|(?:fjord|kultur|besøgs|videns|formidlings|oplevelses)cent(?:er|ret)",
+  ),
   ubWrap("overnatning"),
   ubWrap("forårsværksted(?:et)?"),
 ].join("|");

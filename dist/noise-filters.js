@@ -3,12 +3,14 @@ import { DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_FUTURE_ACTION_RE, IN_SCHOOL_VISIT
 import { extractExplicitDates } from "./danish-date.js";
 import { isParentAckReplyNoise, isParentQuestionNoise, isRoutineHomeworkOnly, stripQuotedTitles, } from "./excursion-guards.js";
 import { isBareContactLine, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, isUndatedCurriculumOrPickupNoise, isUndatedOptionalVolunteerNoise, KL_OR_PHONE_OR_URL_RE, } from "./governance-and-ocr-guards.js";
-import { BLANK_FORM_OCR_RE, COZY_NOISE_RE, isConversationalNoNewsIntro, isPastRecapNoise, isProceedsToClassFundOnly, isPureVikarStaffingNoise, isUndatedCozyAnticipationNoise, OPTIONAL_FLYER_RE, stripClassFundWords, stripGiftBudgetCaps, UNIT_PRICE_LINE_RE, UNIT_PRICE_OVERRIDE_RE, } from "./noise-recap-guards.js";
+import { isExtraHardEvalNoise } from "./hard-eval-guards.js";
+import { BLANK_FORM_OCR_RE, COZY_NOISE_RE, isConversationalNoNewsIntro, isPastRecapNoise, isProceedsToClassFundOnly, isPureVikarStaffingNoise, isUndatedCozyAnticipationNoise, isWarmRecapLeadNoise, OPTIONAL_FLYER_RE, stripClassFundWords, stripGiftBudgetCaps, UNIT_PRICE_LINE_RE, UNIT_PRICE_OVERRIDE_RE, } from "./noise-recap-guards.js";
 import { normalizeSalutationKerning } from "./ocr-danish-repair.js";
+import { isBarePackingSectionHeading, isPackingSubbulletNoise, } from "./pdf-layout-normalize.js";
 import { isBioExcursionText, NON_PE_MOVEMENT_RE, PE_UGEPLAN_PRESENCE_RE, } from "./skema-rules.js";
 import { isStandingPolicyRule, isUnanchoredTripCancellation, } from "./standing-rule-guard.js";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
-export { ACTION_CUE_RE, BLANK_FORM_OCR_RE, COZY_NOISE_RE, DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_DEADLINE_RE, IN_SCHOOL_VISITOR_RE, isActionableCalendarEntry, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isProceedsToClassFundOnly, isSaveTheDateMereInfo, isStandingPolicyRule, isWithinCalendarHorizon, MENU_DOC_RE, MENU_SHOP_ONLY_RE, OPTIONAL_FLYER_RE, PHOTO_EVENT_CUE_RE, ROUTINE_HOMEWORK_RE, TOPIC_SPLIT_RE, UNIT_PRICE_LINE_RE, };
+export { ACTION_CUE_RE, BLANK_FORM_OCR_RE, COZY_NOISE_RE, DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_DEADLINE_RE, IN_SCHOOL_VISITOR_RE, isActionableCalendarEntry, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isProceedsToClassFundOnly, isSaveTheDateMereInfo, isStandingPolicyRule, isWarmRecapLeadNoise, isWithinCalendarHorizon, MENU_DOC_RE, MENU_SHOP_ONLY_RE, OPTIONAL_FLYER_RE, PHOTO_EVENT_CUE_RE, ROUTINE_HOMEWORK_RE, TOPIC_SPLIT_RE, UNIT_PRICE_LINE_RE, };
 const BDAY_DAY_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+morgen|næste\\s+uge");
 const BDAY_CUE_RE = wordWrap("kl\\.?\\s*\\d|inviter\\w*|invitation|\\d+\\s*års\\s+fødselsdag|hold(?:er)?\\s+fødselsdag|har\\s+fødselsdag|skal\\s+(?:til|fejre\\s+\\p{L}+s)\\s+fødselsdag|deler\\s+ud|gave");
 const STORY_WORD_RE = wordWrap("læs(?:e|er|te)|historie[rn]?|kapitel|teksten|bogen|arbejd(?:er|e)\\s+(?:[\\p{L}]+\\s+){0,2}med|emne(?:t)?|forløb(?:et)?|film(?:en)?|sang(?:en)?|tema(?:et)?");
@@ -55,6 +57,7 @@ export function isOnnxCandidateNoise(segment, meta) {
     if (!meta?.skipShortCheck && trimmed.length < 14)
         return true;
     return (isStandingPolicyRule(trimmed) ||
+        isExtraHardEvalNoise(trimmed, meta) ||
         BARE_SALUTATION_RE.test(trimmed) ||
         BARE_WEEKDAY_DATE_HEADER_RE.test(trimmed) ||
         isBarePhotoHeaderLine(trimmed) ||
@@ -63,6 +66,8 @@ export function isOnnxCandidateNoise(segment, meta) {
         isParentQuestionNoise(trimmed) ||
         isParentAckReplyNoise(trimmed) ||
         isUndatedCurriculumOrPickupNoise(trimmed, meta) ||
+        isBarePackingSectionHeading(trimmed) ||
+        isPackingSubbulletNoise(trimmed) ||
         isSharedChatterOrGovernanceNoise(trimmed) ||
         isUndatedCozyAnticipationNoise(trimmed, meta));
 }
@@ -76,9 +81,12 @@ export function isNoiseSegment(segment) {
         return true;
     }
     if (isBareContactLine(trimmed) ||
+        isExtraHardEvalNoise(trimmed) ||
         isRoutineHomeworkOnly(trimmed) ||
         isParentQuestionNoise(trimmed) ||
         isParentAckReplyNoise(trimmed) ||
+        isBarePackingSectionHeading(trimmed) ||
+        isPackingSubbulletNoise(trimmed) ||
         isUndatedCurriculumOrPickupNoise(trimmed)) {
         return true;
     }

@@ -31,7 +31,13 @@ import {
   buildParagraphTimeRangeResolver,
   mergeTimeRangeIntoTimePlace,
 } from "./ocr-place-time.ts";
-import { classifyItemType, normalizeLlmOutput } from "./post-layer.ts";
+import {
+  collectCancelledActionDates,
+  isCoveredByExisting,
+  isTripOrPackBlockedByCancellation,
+  mapOnnxLabelToItemType,
+} from "./onnx-rescue-guards.ts";
+import { normalizeLlmOutput } from "./post-layer.ts";
 import { prepareTextChunks } from "./pre-layer.ts";
 import {
   buildTitleFromSegment,
@@ -43,15 +49,9 @@ import {
 } from "./segment-helpers.ts";
 import {
   hasConcreteActionAnchor,
-  isSpecialBringDayCovered,
   isStandingPolicyRule,
 } from "./standing-rule-guard.ts";
-import type {
-  ExtractedAction,
-  HeuristicOptions,
-  ItemType,
-  RawLlmItem,
-} from "./types.ts";
+import type { ExtractedAction, HeuristicOptions, RawLlmItem } from "./types.ts";
 import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 export type OnnxGateLabel = "stoej" | "pakke" | "opgave" | "aendring";
@@ -80,26 +80,6 @@ const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw`${UB_START}uge\s*\d+`, "i");
 
-function normSnippet(raw: string): string {
-  return raw.toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-function isCoveredByExisting(
-  seg: string,
-  existingActions: ExtractedAction[],
-): boolean {
-  const normSeg = normSnippet(seg);
-  if (normSeg.length < 14) return true;
-  const segHead = normSeg.slice(0, Math.min(28, normSeg.length));
-  return existingActions.some((a) => {
-    const q = normSnippet(a.quote || a.title);
-    if (!q) return false;
-    const qHead = q.slice(0, Math.min(28, q.length));
-    if (q.includes(segHead) || normSeg.includes(qHead)) return true;
-    return isSpecialBringDayCovered(seg, `${a.title} ${a.quote}`);
-  });
-}
-
 /** Extracts uncaptured Danish prose/post segments as candidates for CPU ONNX recall rescue. */
 export function extractOnnxRescueCandidates(
   rawText: string,
@@ -108,6 +88,10 @@ export function extractOnnxRescueCandidates(
 ): OnnxRescueCandidate[] {
   const source = options.source ?? "prose";
   if (source === "calendar" || source === "timetable") return [];
+  const cancelledDates = collectCancelledActionDates(
+    existingActions,
+    options.child,
+  );
   const anchorToday = options.publishedDateIso ?? options.today;
   const isStaleDoc = Boolean(
     source !== "photo" &&
@@ -218,6 +202,14 @@ export function extractOnnxRescueCandidates(
         continue;
       if (isCoveredByExisting(clean, existingActions)) continue;
       const candEffectiveDate = candOwnDate ?? (candDl ? null : inheritedDate);
+      if (
+        isTripOrPackBlockedByCancellation(
+          candEffectiveDate,
+          mapOnnxLabelToItemType("pakke", clean),
+          cancelledDates,
+        )
+      )
+        continue;
       const candTimeRange =
         findTimeExpression(clean) === null
           ? resolveTimeRange(candEffectiveDate, paraIndex)
@@ -232,21 +224,6 @@ export function extractOnnxRescueCandidates(
     }
   }
   return candidates;
-}
-
-function mapOnnxLabelToItemType(label: OnnxGateLabel, seg: string): ItemType {
-  const heuristicType = classifyItemType(seg);
-  if (
-    heuristicType === "aendring" ||
-    heuristicType === "tur" ||
-    heuristicType === "betaling" ||
-    heuristicType === "foedselsdag"
-  ) {
-    return heuristicType;
-  }
-  if (label === "aendring") return "aendring";
-  if (label === "pakke") return "husk";
-  return "svarfrist";
 }
 
 /** Applies ONNX CPU gate scores for precision shielding and recall rescue over heuristic actions. */
@@ -298,6 +275,10 @@ export function applyOnnxGateToActions(params: {
   }
 
   const anchorToday = params.options.publishedDateIso ?? params.options.today;
+  const keptCancelledDates = collectCancelledActionDates(
+    kept,
+    params.options.child,
+  );
   const rescueItems: RawLlmItem[] = [];
   const rescueCands = params.rescueCandidates ?? [];
   const rescueScores = params.rescueGateScores ?? [];
@@ -322,6 +303,14 @@ export function applyOnnxGateToActions(params: {
         deadline,
         anchorToday,
       ) ?? (deadline ? null : cand.inheritedDate);
+    if (
+      isTripOrPackBlockedByCancellation(
+        nonDeadlineDate,
+        itemType,
+        keptCancelledDates,
+      )
+    )
+      continue;
     const baseTimePlace = extractTimePlace(cand.segment);
     const timePlace =
       itemType === "tur" || itemType === "husk"

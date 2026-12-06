@@ -34,6 +34,7 @@ import {
   isUndatedOptionalVolunteerNoise,
   KL_OR_PHONE_OR_URL_RE,
 } from "./governance-and-ocr-guards.ts";
+import { isExtraHardEvalNoise } from "./hard-eval-guards.ts";
 import {
   BLANK_FORM_OCR_RE,
   COZY_NOISE_RE,
@@ -42,6 +43,7 @@ import {
   isProceedsToClassFundOnly,
   isPureVikarStaffingNoise,
   isUndatedCozyAnticipationNoise,
+  isWarmRecapLeadNoise,
   OPTIONAL_FLYER_RE,
   stripClassFundWords,
   stripGiftBudgetCaps,
@@ -49,6 +51,10 @@ import {
   UNIT_PRICE_OVERRIDE_RE,
 } from "./noise-recap-guards.ts";
 import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
+import {
+  isBarePackingSectionHeading,
+  isPackingSubbulletNoise,
+} from "./pdf-layout-normalize.ts";
 import {
   isBioExcursionText,
   NON_PE_MOVEMENT_RE,
@@ -73,6 +79,7 @@ export {
   isProceedsToClassFundOnly,
   isSaveTheDateMereInfo,
   isStandingPolicyRule,
+  isWarmRecapLeadNoise,
   isWithinCalendarHorizon,
   MENU_DOC_RE,
   MENU_SHOP_ONLY_RE,
@@ -173,6 +180,7 @@ export function isOnnxCandidateNoise(
   if (!meta?.skipShortCheck && trimmed.length < 14) return true;
   return (
     isStandingPolicyRule(trimmed) ||
+    isExtraHardEvalNoise(trimmed, meta) ||
     BARE_SALUTATION_RE.test(trimmed) ||
     BARE_WEEKDAY_DATE_HEADER_RE.test(trimmed) ||
     isBarePhotoHeaderLine(trimmed) ||
@@ -181,6 +189,8 @@ export function isOnnxCandidateNoise(
     isParentQuestionNoise(trimmed) ||
     isParentAckReplyNoise(trimmed) ||
     isUndatedCurriculumOrPickupNoise(trimmed, meta) ||
+    isBarePackingSectionHeading(trimmed) ||
+    isPackingSubbulletNoise(trimmed) ||
     isSharedChatterOrGovernanceNoise(trimmed) ||
     isUndatedCozyAnticipationNoise(trimmed, meta)
   );
@@ -198,9 +208,12 @@ export function isNoiseSegment(segment: string): boolean {
   }
   if (
     isBareContactLine(trimmed) ||
+    isExtraHardEvalNoise(trimmed) ||
     isRoutineHomeworkOnly(trimmed) ||
     isParentQuestionNoise(trimmed) ||
     isParentAckReplyNoise(trimmed) ||
+    isBarePackingSectionHeading(trimmed) ||
+    isPackingSubbulletNoise(trimmed) ||
     isUndatedCurriculumOrPickupNoise(trimmed)
   ) {
     return true;

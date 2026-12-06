@@ -242,3 +242,9 @@ export function isProceedsToClassFundOnly(text) {
 export function stripClassFundWords(text) {
     return text.replace(CLASS_FUND_STRIP_RE, " ");
 }
+/** True when a multi-line photo intro is an explicit past recap, cozy greeting, or no-news lead rather than a flyer title. */
+export function isWarmRecapLeadNoise(text) {
+    return (isPastRecapNoise(text) ||
+        isConversationalNoNewsIntro(text) ||
+        (COZY_NOISE_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text)));
+}
