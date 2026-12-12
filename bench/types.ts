@@ -38,6 +38,7 @@ export interface BenchmarkCase {
   publishedDateIso?: string;
   subjectHint?: string;
   includeTimetableGear?: boolean;
+  normalizeOcr?: boolean;
   input: string;
   expected: ExpectedActionSpec[];
 }

@@ -229,6 +229,10 @@ const SALUTATION_KERNING_RULES = [
         /(^|\n)([ \t]*(?:[-*•]\s*)?)([Vv]el)\s+(kommen)(?=\s|[.,!:]|$)/g,
         "$1$2$3$4",
     ],
+    [
+        /(?<=^|[\s([{"'–—-])([B-HJ-Z])\s+([æøå][a-zæøå]{2,})(?![\p{L}\d_])/gu,
+        "$1$2",
+    ],
 ];
 /** Joins leading OCR kerning splits inside Danish salutations (e.g. `K ære forældre` -> `Kære forældre`). */
 export function normalizeSalutationKerning(text) {

@@ -4,6 +4,7 @@ import {
   extractMobilePayBox,
 } from "./contact-extractors.ts";
 import { AULA_POST_META_LINE_RE, extractExplicitDates } from "./danish-date.ts";
+import { hasExplicitConsentRequest } from "./hard-eval-guards.ts";
 import { stripGiftBudgetCaps } from "./noise-recap-guards.ts";
 import { findTimeExpression, normalizeOcrText } from "./ocr-clean.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
@@ -79,10 +80,13 @@ const PRIS_PR_PORTION_RE = wordWrap(
 const CANTEEN_FRAMING_RE = wordWrap([
   "kantine\\w*",
   "skolebod\\w*",
+  "bod(?:en)?",
   "madordning\\w*",
   "ugens\\s+menu",
   "madplan",
+  "frokostplan",
   "dagens\\s+ret",
+  "standard\\s+ret",
   "frokostmenu",
   "skolemad",
 ]);
@@ -284,13 +288,14 @@ export function stripAulaCommentHeaders(text: string): string {
     .join("\n");
 }
 
-/** True when a heuristic action has a hard payment, contact, URL, deadline, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
+/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
 export function isHardAnchoredOnnxAction(action: ExtractedAction): boolean {
   return Boolean(
     action.mobilePayBox ||
       action.rsvpPhone ||
       action.url ||
       action.deadline ||
+      hasExplicitConsentRequest(action.quote) ||
       (action.date &&
         SPECIAL_BRING_DAY_RE.test(`${action.title} ${action.quote}`)) ||
       isBioExcursionText(action.quote) ||

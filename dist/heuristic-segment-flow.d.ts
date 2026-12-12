@@ -8,10 +8,7 @@ export declare function mondayOfDateIso(iso: string): string | undefined;
 export declare function stripStaleHandoverPrefix(raw: string): string;
 /** Resolves a clean subject-derived title when stripping a handover prefix leaves only a bare date or empty line. */
 export declare function resolveStaleHandoverSubjectFallback(subjectHint: string | undefined, skipHintRe: RegExp): string | null;
-/**
- * Anchors a stale-published segment with relative "i dag" and no explicit
- * future date to `publishedDateIso` instead of inheriting a future date nearby.
- */
+/** Anchors stale relative "i dag"/"i morgen" segments (without future dates) to `publishedDateIso`. */
 export declare function resolveStaleRelativeTodayAnchor(seg: string, explicitDates: string[], options: {
     isStalePublishedDoc: boolean;
     publishedDateIso?: string;

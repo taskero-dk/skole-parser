@@ -1,6 +1,7 @@
 import { ACTION_CUE_RE, HARD_DEADLINE_RE, MENU_DOC_RE } from "./action-cues.js";
 import { extractDanishPhone, extractMobilePayBox, } from "./contact-extractors.js";
 import { AULA_POST_META_LINE_RE, extractExplicitDates } from "./danish-date.js";
+import { hasExplicitConsentRequest } from "./hard-eval-guards.js";
 import { stripGiftBudgetCaps } from "./noise-recap-guards.js";
 import { findTimeExpression, normalizeOcrText } from "./ocr-clean.js";
 import { isBioExcursionText } from "./skema-rules.js";
@@ -54,10 +55,13 @@ const PRIS_PR_PORTION_RE = wordWrap("pris\\s+pr\\.?\\s*(?:portion|ret|stk|dag|m√
 const CANTEEN_FRAMING_RE = wordWrap([
     "kantine\\w*",
     "skolebod\\w*",
+    "bod(?:en)?",
     "madordning\\w*",
     "ugens\\s+menu",
     "madplan",
+    "frokostplan",
     "dagens\\s+ret",
+    "standard\\s+ret",
     "frokostmenu",
     "skolemad",
 ]);
@@ -195,12 +199,13 @@ export function stripAulaCommentHeaders(text) {
         .filter(Boolean)
         .join("\n");
 }
-/** True when a heuristic action has a hard payment, contact, URL, deadline, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
+/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
 export function isHardAnchoredOnnxAction(action) {
     return Boolean(action.mobilePayBox ||
         action.rsvpPhone ||
         action.url ||
         action.deadline ||
+        hasExplicitConsentRequest(action.quote) ||
         (action.date &&
             SPECIAL_BRING_DAY_RE.test(`${action.title} ${action.quote}`)) ||
         isBioExcursionText(action.quote) ||

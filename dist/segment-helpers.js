@@ -229,7 +229,7 @@ export function buildTitleFromSegment(segment, type, subjectHint) {
     }
     if (type === "foedselsdag") {
         const sender = extractBirthdaySender(segment);
-        const age = /(?:^|[^\d])(\d{1,2})\s*-?\s*[åaä]?rs\s*f[øoö]dselsdag/i.exec(segment)?.[1];
+        const age = /(?:^|[^\d])(\d{1,2})\s*-?\s*[åaä]?rs\s*(?:f[øoö]dselsdag|havefest|b[øoö]rnefest|fest)/i.exec(segment)?.[1];
         if (sender && age)
             return `${age} års fødselsdag – ${sender}`;
         if (sender)

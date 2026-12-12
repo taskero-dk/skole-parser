@@ -1,5 +1,6 @@
 export declare const OUTAGE_CHANGE_CUE_SOURCE: string;
 export declare const EXTRA_EXCURSION_CUE_SOURCE: string;
+export declare const MONTHLY_GENITIVE_BRING_SOURCE: string;
 export declare const KOMMENTER_DEADLINE_SOURCE: string;
 export declare const ROUTINE_HOMEWORK_RE: RegExp;
 export declare const HARD_DEADLINE_RE: RegExp;

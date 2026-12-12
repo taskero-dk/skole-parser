@@ -2,7 +2,7 @@ import { EXTRA_EXCURSION_CUE_SOURCE, KOMMENTER_DEADLINE_SOURCE, OUTAGE_CHANGE_CU
 import { coerceNullString } from "./danish-date.js";
 import { extractSubjectSwapPackingItem, isNegatedPackingText, stripQuotedTitles, } from "./excursion-guards.js";
 import { isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, } from "./governance-and-ocr-guards.js";
-import { hasExtraBirthdayCue, hasExtraExcursionClassificationCue, hasExtraExplicitRsvpFormCue, hasExtraScheduleOrCateringChange, stripNonClosureLukket, } from "./hard-eval-guards.js";
+import { hasExplicitConsentRequest, hasExtraBirthdayCue, hasExtraExcursionClassificationCue, hasExtraExplicitRsvpFormCue, hasExtraScheduleOrCateringChange, stripNonClosureLukket, } from "./hard-eval-guards.js";
 import { isProceedsToClassFundOnly, stripGiftBudgetCaps, } from "./noise-recap-guards.js";
 import { isBioExcursionText } from "./skema-rules.js";
 import { CAMP_RETURN_CUE_RE, COMPOUND_TUR_RE, isEarlyDismissalOrClosure, } from "./standing-rule-guard.js";
@@ -32,17 +32,17 @@ const HARD_CHANGE_RE = ubRegExp(String.raw `aflyst|aflysning|${UB_START}udgår${
 const LUKKET_TOKEN_RE = ubRegExp(`${UB_START}lukket${UB_END}`, "gi");
 const SAME_SENT = String.raw `(?:[^.!?\n]|\.(?!\s+[A-ZÆØÅ]|$))`;
 const EXPLICIT_RSVP_DEADLINE_RE = ubRegExp([
-    String.raw `${UB_START}tilmelding\w*${UB_END}${SAME_SENT}{0,80}${UB_START}(?:senest|inden)${UB_END}`,
-    String.raw `${UB_START}(?:senest|inden)${UB_END}${SAME_SENT}{0,80}${UB_START}tilmelding\w*${UB_END}`,
-    String.raw `${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden|frist\w*)${UB_END}`,
-    String.raw `${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}`,
+    String.raw `${UB_START}tilmelding\w*${UB_END}${SAME_SENT}{0,80}${UB_START}(?:senest|inden|før)${UB_END}`,
+    String.raw `${UB_START}(?:senest|inden|før)${UB_END}${SAME_SENT}{0,80}${UB_START}tilmelding\w*${UB_END}`,
+    String.raw `${UB_START}(?:\p{L}*samtykke(?:seddel|sedlen|erklæring\w*)?|tilladelse\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden|før|frist\w*)${UB_END}`,
+    String.raw `${UB_START}(?:senest|inden|før|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}(?:\p{L}*samtykke(?:seddel|sedlen|erklæring\w*)?|tilladelse\w*)${UB_END}`,
     String.raw `${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden\s+(?:kl\.?|d\.?|\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen|weekenden)|(?:sidste\s+|ny\s+|forlænget\s+)?frist\w*)${UB_END}`,
     String.raw `${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}`,
     KOMMENTER_DEADLINE_SOURCE,
 ].join("|"), "i");
 const SWAPPED_AROUND_RE = wordWrap("byttet\\s+rundt");
 const SU_TOKEN_RE = ubRegExp(String.raw `${UB_START}s\.?\s*u(?=\.|:|\s|$)`, "i");
-const INVITE_ONLY_RE = wordWrap("inviterer(?:\\s+til)?|invitation|velkommen\\s+til");
+const INVITE_ONLY_RE = wordWrap("inviterer(?:\\s+til)?|invitation|velkommen\\s+til(?!\\s+at(?![\\p{L}\\d_]))");
 const LEAD_RSVP_RE = ubRegExp(String.raw `^\s*(?:s\.?\s*u\.?|svarfrist)${UB_END}`, "i");
 const MEDBRING_RE = wordWrap("medbring\\w*");
 const HUSK_WORD_RE = wordWrap("husk");
@@ -83,6 +83,7 @@ export function classifyItemType(text, llmType) {
         return "aendring";
     }
     const hasRsvpCue = hasExplicitRsvpDeadline ||
+        hasExplicitConsentRequest(text) ||
         /svarfrist|tilmelding|indskrivning|sidste\s+frist|deadline\s+for/i.test(text) ||
         /(?:d\.?\s*)?\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)/i.test(text) ||
         GIVE_BESKED_RSVP_RE.test(text) ||

@@ -77,6 +77,9 @@ export const EARLY_DISMISSAL_SOURCE = [
   ubWrap(
     "(?:lukker|slutter)\\s+(?:[\\p{L}\\d'.&–-]+\\s+){0,5}(?:tidligt|tidligere|allerede)\\s+kl\\.?\\s*\\d{1,2}",
   ),
+  ubWrap(
+    "slår\\s+dørene\\s+i\\s+(?:tidligt|allerede\\s+kl\\.?\\s*\\d{1,2}|kl\\.?\\s*\\d{1,2})",
+  ),
   ubWrap("møder\\s+(?:[\\p{L}\\d'.&–-]+\\s+){0,5}først\\s+kl\\.?\\s*\\d{1,2}"),
   ubWrap(
     "lukker\\s+(?:tidligt|allerede\\s+kl\\.?\\s*\\d{1,2}|kl\\.?\\s*\\d{1,2}(?:[:.]\\d{2})?)",
@@ -210,10 +213,14 @@ const STANDING_POLICY_RES: RegExp[] = [
     String.raw`${UB_START}(?:holder\s+åbent|åbent\s+(?:bibliotek|hus)|åbningstid\w*)${UB_END}[^.!?\n]{0,60}(?:${UB_START}den\s+(?:første|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag\s+i\s+(?:hver\s+)?måneden${UB_END}|${UB_START}hver\s+(?:man|tirs|ons|tors|fre|lør|søn)dag${UB_END})`,
     "i",
   ),
+  wordWrap("mærke\\s+[^.!?\\n]{1,45}\\s+med\\s+navn"),
+  wordWrap(
+    "fortsat\\s+i\\s+(?:stuens|klassens|børnehavens|vuggestuens|sfo(?:'?ens)?)\\s+køleskab",
+  ),
 ];
 
 const RECURRING_WEEKDAY_RE = ubRegExp(
-  String.raw`${UB_START}(?:(?:den\s+)?(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+|hver\s+(?:anden\s+)?)(?:man|tirs|ons|tors|fre|lør|søn)dag(?:\s+i\s+(?:hver\s+)?(?:måned(?:en)?|mdr\.?))?${UB_END}`,
+  String.raw`${UB_START}(?:(?:(?:den\s+)?(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+|hver\s+(?:anden\s+)?)(?:man|tirs|ons|tors|fre|lør|søn)dag(?:\s+i\s+(?:hver\s+)?(?:måned(?:en)?|mdr\.?))?|(?:(?:(?:hver|denne|næste|naeste)\s+)?måneds|månedens)\s+(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag)${UB_END}`,
   "gi",
 );
 

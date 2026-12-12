@@ -1,6 +1,6 @@
 import { extractDanishPhone, extractMobilePayBox, } from "./contact-extractors.js";
 import { coerceNullString, extractDeadlineFromText, extractExplicitDates, groundDate, parseDanishDate, snapHallucinatedYear, } from "./danish-date.js";
-import { extractSingleSubjectEventDate } from "./date-grounding.js";
+import { extractSingleSubjectEventDate, resolveDocAnchorContext, } from "./date-grounding.js";
 import { buildSmsRsvpHref, dedupeActions, mergePhotoEventAndRsvp, mergeSameDocBirthdayAndRsvp, } from "./dedupe.js";
 import { extractNonDeadlineEventDates } from "./flyer-helpers.js";
 import { stripLeadingEmojiAndInviteBoilerplate } from "./flyer-poster-title.js";
@@ -62,9 +62,16 @@ export function normalizeExtractedItem(item, options, context) {
     const quote = coerceNullString(item.quote) ?? coerceNullString(item.prep_note) ?? title;
     const rsvpOrPay = coerceNullString(item.rsvp_or_pay) ??
         coerceNullString(item.payment_or_rsvp);
+    const { anchorToday, isStaleAnchor, anchorWeekStart: effectiveWeekStartIso, } = resolveDocAnchorContext({
+        today: options.today,
+        publishedDateIso: options.publishedDateIso,
+        weekStartIso: options.weekStartIso,
+        source: options.source,
+        respectPhotoPublishedDate: true,
+    });
     const rawTimePlace = coerceNullString(item.time_place);
     const timePlace = sanitizeLlmTimePlace(rawTimePlace, Boolean(rawTimePlace &&
-        extractExplicitDates(rawTimePlace, options.today).length > 0));
+        extractExplicitDates(rawTimePlace, anchorToday).length > 0));
     const dateText = coerceNullString(item.date_text);
     const sourceFieldsText = [quote, rsvpOrPay, timePlace]
         .filter(Boolean)
@@ -75,21 +82,24 @@ export function normalizeExtractedItem(item, options, context) {
     const contextForDate = context.singleItem && context.fallbackOcrText && !item.date && !dateText
         ? `${itemText} ${context.fallbackOcrText}`
         : itemText;
-    const dlOpts = options.weekStartIso && options.weekStartIso < options.today
+    const dlOpts = isStaleAnchor
         ? { rollForwardToday: undefined, allowRollForward: false }
         : undefined;
-    const dlRaw = snapHallucinatedYear(parseDanishDate(item.deadline, options.today, options.weekStartIso), itemText, options.today);
-    const dlText = extractDeadlineFromText(sourceFieldsText, options.today, options.weekStartIso, dlOpts) ??
-        extractDeadlineFromText(title, options.today, options.weekStartIso, dlOpts);
-    const explicitInSourceFields = extractExplicitDates(sourceFieldsText, options.today);
-    const truncatedWeekdayEchoToday = dlText === options.today &&
+    const dlRaw = snapHallucinatedYear(parseDanishDate(item.deadline, anchorToday, effectiveWeekStartIso), itemText, anchorToday);
+    const dlText = extractDeadlineFromText(sourceFieldsText, anchorToday, effectiveWeekStartIso, dlOpts) ??
+        extractDeadlineFromText(title, anchorToday, effectiveWeekStartIso, dlOpts);
+    const explicitInSourceFields = extractExplicitDates(sourceFieldsText, anchorToday);
+    const truncatedWeekdayEchoToday = dlText === anchorToday &&
         dlRaw !== null &&
-        dlRaw !== options.today &&
+        dlRaw !== anchorToday &&
         quote.trimEnd().endsWith("…") &&
         !explicitInSourceFields.includes(dlText);
     const deadline = dlText !== null &&
         !truncatedWeekdayEchoToday &&
-        (dlRaw === null || dlRaw === options.today || dlRaw !== dlText)
+        (dlRaw === null ||
+            dlRaw === anchorToday ||
+            dlRaw === options.today ||
+            dlRaw !== dlText)
         ? dlText
         : (dlRaw ?? dlText);
     const rawType = classifyItemType(itemText, item.type);
@@ -114,10 +124,12 @@ export function normalizeExtractedItem(item, options, context) {
         return null;
     }
     const rawDateTrimmed = coerceNullString(item.date);
-    const hasNonDlDate = extractExplicitDates(itemText, options.today).some((d) => d !== deadline) ||
+    const hasNonDlDate = extractExplicitDates(itemText, anchorToday).some((d) => d !== deadline) ||
         REL_TODAY_RE.test(itemText);
     const isDlEcho = deadline !== null &&
-        (rawDateTrimmed === options.today || rawDateTrimmed === deadline) &&
+        (rawDateTrimmed === options.today ||
+            rawDateTrimmed === anchorToday ||
+            rawDateTrimmed === deadline) &&
         !hasNonDlDate;
     const isDlOnly = ((type === "svarfrist" || type === "betaling") &&
         rawDateTrimmed === null &&
@@ -126,29 +138,29 @@ export function normalizeExtractedItem(item, options, context) {
         isDlEcho;
     let date = isDlOnly
         ? null
-        : groundDate(item.date, dateText, contextForDate, options.today, options.weekStartIso);
+        : groundDate(item.date, dateText, contextForDate, anchorToday, effectiveWeekStartIso, options.today);
     if (deadline !== null && date === deadline) {
-        const altDate = extractNonDeadlineEventDates(itemText, options.today).find((d) => d !== deadline) ??
-            extractExplicitDates(itemText, options.today).find((d) => d !== deadline) ??
+        const altDate = extractNonDeadlineEventDates(itemText, anchorToday).find((d) => d !== deadline) ??
+            extractExplicitDates(itemText, anchorToday).find((d) => d !== deadline) ??
             (context.singleItem && context.fallbackOcrText
-                ? extractNonDeadlineEventDates(context.fallbackOcrText, options.today).find((d) => d !== deadline)
+                ? extractNonDeadlineEventDates(context.fallbackOcrText, anchorToday).find((d) => d !== deadline)
                 : undefined);
         date = altDate ?? null;
     }
-    if (date === options.today &&
+    if ((date === options.today || date === anchorToday) &&
         !REL_TODAY_RE.test(itemText) &&
         hasBareHeaderYearTodayToken(context.singleItem && context.fallbackOcrText
             ? `${itemText}\n${context.fallbackOcrText}`
-            : itemText, options.today)) {
+            : itemText, anchorToday)) {
         const scanTxt = context.singleItem && context.fallbackOcrText
             ? context.fallbackOcrText
             : sourceFieldsText;
-        const futureDate = extractNonDeadlineEventDates(scanTxt, options.today).find((d) => d > options.today && d !== deadline);
+        const futureDate = extractNonDeadlineEventDates(scanTxt, anchorToday).find((d) => d > options.today && d !== deadline);
         if (futureDate)
             date = futureDate;
     }
     if (date === null && deadline === null && options.subjectHint) {
-        date = extractSingleSubjectEventDate(options.subjectHint, options.publishedDateIso ?? options.today);
+        date = extractSingleSubjectEventDate(options.subjectHint, anchorToday);
     }
     const ocrFallback = context.fallbackOcrText &&
         (context.singleItem ||
@@ -192,7 +204,7 @@ export function normalizeExtractedItem(item, options, context) {
     if (options.child)
         action.child = options.child;
     if (context.sourceText) {
-        const grounded = groundExtractedActionWithSource(action, context.sourceText, options.today);
+        const grounded = groundExtractedActionWithSource(action, context.sourceText, anchorToday);
         if (!grounded)
             return null;
         action = grounded;

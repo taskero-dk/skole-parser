@@ -149,7 +149,11 @@ const DEFAULT_CHECKED_OUT_STATES = new Set([
   "tjekket ud",
   "checked_out",
   "fri_efter_skole",
+  "gået",
+  "gaaet",
+  "gået selv",
   "gået_selv",
+  "gaaet selv",
   "gaaet_selv",
 ]);
 

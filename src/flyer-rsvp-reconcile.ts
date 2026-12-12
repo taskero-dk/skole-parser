@@ -2,7 +2,9 @@ import {
   AULA_POST_META_LINE_RE,
   isNonDateDotPrefixBefore,
   isNonDateSlashUnitAfter,
+  normalizeMellemAbbrBeforeClock,
   parseDanishDate,
+  RSVP_FOER_DEADLINE_SOURCE,
 } from "./danish-date.ts";
 import { buildSmsRsvpHref } from "./dedupe.ts";
 import {
@@ -29,7 +31,12 @@ const EXPLICIT_DATE_TOKEN_RE = ubRegExp(
   "gi",
 );
 const MASKED_DOT_ABBR_RE =
-  /(?<![\p{L}\d_])(su|d|kl|nr|ca|evt|pga|bl\.a|f\.eks)\./giu;
+  /(?<![\p{L}\d_])(su|d|kl|nr|ca|evt|pga|ml|maks|max|bl\.a|f\.eks)\./giu;
+const SLASH_DATE_PREFIX_RE = ubRegExp(
+  String.raw`(?:${UB_START}(?:d|den)\.?|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s*$`,
+  "i",
+);
+const RSVP_FOER_SLICE_RE = ubRegExp(RSVP_FOER_DEADLINE_SOURCE, "i");
 const BARE_DOT_TIME_RANGE_SCAN_RE =
   /(?<![\d.])(2[0-3]|[01]?\d)\.(\d{2})(\s*(?:[-–—]|til)\s*)(2[0-3]|[01]?\d)\.(\d{2})(?![\d./])/gi;
 const KL_OR_FRA_TIME_RE =
@@ -46,7 +53,7 @@ export const unmaskDateScan = (s: string) => s.replaceAll("\uE000", ".");
 
 function blankClockTimesForDateScan(line: string): string {
   const blank = (m: string) => " ".repeat(m.length);
-  return maskProseClockTimes(line)
+  return maskProseClockTimes(normalizeMellemAbbrBeforeClock(line))
     .replace(KL_OR_FRA_TIME_RE, blank)
     .replace(BARE_DOT_TIME_RANGE_SCAN_RE, (m, ...a: (string | number)[]) => {
       const at = (k: number) => String(a[k] ?? "");
@@ -138,15 +145,21 @@ export function extractNonDeadlineEventDates(
       const t0 = idx + (/^\D/.test(full) ? 1 : 0);
       const before = unmaskDateScan(masked.slice(Math.max(0, t0 - 20), t0));
       const after = unmaskDateScan(masked.slice(idx + full.length));
-      if (/^\d{1,2}\/\d{1,2}$/.test(token) && isNonDateSlashUnitAfter(after))
+      if (
+        /^\d{1,2}\/\d{1,2}$/.test(token) &&
+        isNonDateSlashUnitAfter(after) &&
+        !SLASH_DATE_PREFIX_RE.test(before)
+      )
         continue;
       if (/^\d{1,2}\.\d{1,2}/.test(token) && isNonDateDotPrefixBefore(before))
         continue;
       const iso = parseDanishDate(token, todayIso);
       if (!iso) continue;
       const slice = masked.slice(lastBoundary, idx);
+      const sliceWithTok = masked.slice(lastBoundary, idx + full.length);
       const dl =
         DEADLINE_LEAD_RE.test(lastClause(slice)) ||
+        RSVP_FOER_SLICE_RE.test(lastClause(sliceWithTok)) ||
         (lineDates === 0 &&
           !/[.!?;|]/.test(slice) &&
           !DATO_LINE_RE.test(trimmed) &&

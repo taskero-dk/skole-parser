@@ -42,6 +42,52 @@ const MULTI_DATE_SUBJECT_SKIP_RE = wordWrap([
   "nyhedsbrev\\w*",
 ]);
 
+/** Resolves published-date anchoring and weekday roll-forward context for a document. */
+export function resolveDocAnchorContext(params: {
+  today: string;
+  publishedDateIso?: string;
+  weekStartIso?: string;
+  source?: string;
+  respectPhotoPublishedDate?: boolean;
+}): {
+  anchorToday: string;
+  isStalePublishedDoc: boolean;
+  isStaleAnchor: boolean;
+  anchorWeekStart: string | undefined;
+  rollForwardToday: string | undefined;
+} {
+  const ignoreStale =
+    params.source === "photo" && !params.respectPhotoPublishedDate;
+  const anchorToday = params.publishedDateIso ?? params.today;
+  const isStalePublishedDoc = Boolean(
+    !ignoreStale &&
+      params.publishedDateIso &&
+      params.publishedDateIso < params.today,
+  );
+  const isStaleAnchor = Boolean(
+    isStalePublishedDoc ||
+      (!ignoreStale &&
+        params.weekStartIso &&
+        params.weekStartIso < params.today),
+  );
+  let derivedWeekStart: string | undefined;
+  if (isStalePublishedDoc && params.publishedDateIso) {
+    const p = parseIsoParts(params.publishedDateIso);
+    if (p) {
+      const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+      derivedWeekStart = addDaysIso(params.publishedDateIso, -((dow + 6) % 7));
+    }
+  }
+  const anchorWeekStart = params.weekStartIso ?? derivedWeekStart;
+  return {
+    anchorToday,
+    isStalePublishedDoc,
+    isStaleAnchor,
+    anchorWeekStart,
+    rollForwardToday: isStaleAnchor ? undefined : params.today,
+  };
+}
+
 /** Extracts a single unambiguous non-deadline explicit event date from `subjectHint`. */
 export function extractSingleSubjectEventDate(
   subjectHint: string | undefined,
@@ -90,6 +136,7 @@ export function groundDate(
   itemContextText: string,
   todayIso: string,
   weekStartIso?: string,
+  recurringRefToday?: string,
 ): string | null {
   const cleanedDateText = coerceNullString(dateText);
   const usableDateText =
@@ -106,7 +153,9 @@ export function groundDate(
 
   const snapCtx = [usableDateText, itemContextText].filter(Boolean).join(" ");
   const emittedIso = snapHallucinatedYear(
-    parseDanishDate(emittedDate, todayIso, weekStartIso),
+    parseDanishDate(emittedDate, todayIso, weekStartIso, {
+      recurringRefToday,
+    }),
     snapCtx,
     todayIso,
   );
@@ -120,6 +169,7 @@ export function groundDate(
     const monthlyOrdinal = resolveMonthlyOrdinalWeekday(
       itemContextText,
       todayIso,
+      { recurringRefToday },
     );
     if (monthlyOrdinal) return monthlyOrdinal;
   }
@@ -151,13 +201,16 @@ export function groundDate(
         ) {
           const override =
             (usableDateText
-              ? parseDanishDate(usableDateText, todayIso, weekStartIso)
+              ? parseDanishDate(usableDateText, todayIso, weekStartIso, {
+                  recurringRefToday,
+                })
               : null) ??
             parseLatestUpcomingWeekday(
               itemContextText,
               todayIso,
               weekStartIso,
               undefined,
+              recurringRefToday,
             );
           if (override) return override;
         }
@@ -174,17 +227,22 @@ export function groundDate(
         weekStartIso && weekStartIso < todayIso ? undefined : todayIso;
       const ctxDate =
         (usableDateText
-          ? parseDanishDate(usableDateText, todayIso, weekStartIso)
+          ? parseDanishDate(usableDateText, todayIso, weekStartIso, {
+              recurringRefToday,
+            })
           : null) ??
         parseLatestUpcomingWeekday(
           itemContextText,
           todayIso,
           weekStartIso,
           rfToday,
+          recurringRefToday,
         );
       if (ctxDate && ctxDate !== todayIso) return ctxDate;
     }
     return emittedIso;
   }
-  return parseDanishDate(usableDateText, todayIso, weekStartIso);
+  return parseDanishDate(usableDateText, todayIso, weekStartIso, {
+    recurringRefToday,
+  });
 }

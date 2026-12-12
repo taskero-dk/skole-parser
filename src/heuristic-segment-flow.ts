@@ -9,6 +9,7 @@ import {
   INVITATION_FLYER_CUE_RE,
   SIGN_OFF_PARA_RE,
 } from "./flyer-helpers.ts";
+import { hasExtraBirthdayCue } from "./hard-eval-guards.ts";
 import { isNoiseSegment } from "./noise-filters.ts";
 import {
   COZY_NOISE_RE,
@@ -114,6 +115,7 @@ export function mondayOfDateIso(iso: string): string | undefined {
 const LEADING_DAY_HEADER_RE =
   /^(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?:\s+(?:d\.?\s*)?\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)?(?=\s*[:-])/i;
 const REL_TODAY_ANCHOR_RE = wordWrap("i\\s+dag|dagens");
+const REL_TOMORROW_ANCHOR_RE = wordWrap("i\\s+morgen");
 const STALE_HANDOVER_PREFIX_RE = ubRegExp(
   String.raw`^(?:(?:hej(?:\s+(?:med\s+jer|alle(?:\s+forældre)?|forældre))?|kære(?:\s+(?:alle\s+)?forældre)?)[.,!:\s]+)?i\s+dag\s+(?:får|har)\s+(?:jeres\s+|alle\s+)?børn(?:ene)?\s+(?:fået\s+)?en\s+(?:invitation|seddel|indbydelse)\s+med\s+hjem(?:\s+i\s+(?:tasken|skoletasken|rygsækken))?(?:\s*(?:[-–:,]+\s*(?:og\s+)?|\.\s+|\s+(?:til|om)${UB_END})\s*|\s*)`,
   "i",
@@ -136,10 +138,7 @@ export function resolveStaleHandoverSubjectFallback(
   return cleanHint.replace(/^(?:invitation|indbydelse)\s+til\s+/i, "");
 }
 
-/**
- * Anchors a stale-published segment with relative "i dag" and no explicit
- * future date to `publishedDateIso` instead of inheriting a future date nearby.
- */
+/** Anchors stale relative "i dag"/"i morgen" segments (without future dates) to `publishedDateIso`. */
 export function resolveStaleRelativeTodayAnchor(
   seg: string,
   explicitDates: string[],
@@ -150,9 +149,12 @@ export function resolveStaleRelativeTodayAnchor(
   },
 ): string | null {
   if (!options.isStalePublishedDoc || !options.publishedDateIso) return null;
-  if (!REL_TODAY_ANCHOR_RE.test(seg)) return null;
+  const hasTomorrow = REL_TOMORROW_ANCHOR_RE.test(seg);
+  if (!hasTomorrow && !REL_TODAY_ANCHOR_RE.test(seg)) return null;
   if (explicitDates.some((d) => d >= options.today)) return null;
-  return options.publishedDateIso;
+  return hasTomorrow
+    ? addDaysIso(options.publishedDateIso, 1)
+    : options.publishedDateIso;
 }
 
 /** Advances segment date inheritance while keeping stale relative-"i dag" segments anchored to `publishedDateIso`. */
@@ -307,7 +309,11 @@ export function isCohesiveBirthdayDocument(
 ): boolean {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 900) return false;
-  if (!/f[øo]dselsdag|foedselsdag/i.test(trimmed)) return false;
+  if (
+    !/f[øo]dselsdag|foedselsdag/i.test(trimmed) &&
+    !hasExtraBirthdayCue(trimmed)
+  )
+    return false;
   if (NON_BDAY_SCHOOL_TOPIC_RE.test(trimmed)) return false;
   if (COZY_NOISE_RE.test(trimmed) || isPastRecapNoise(trimmed)) return false;
   const paras = trimmed
@@ -335,7 +341,7 @@ export function mergeBlockContinuations(
     const isBdaySignOff =
       includeBirthdaySignOff &&
       Boolean(prev) &&
-      BDAY_WORD_RE.test(prev ?? "") &&
+      (BDAY_WORD_RE.test(prev ?? "") || hasExtraBirthdayCue(prev ?? "")) &&
       ((seg.length < 80 && SIGN_OFF_PARA_RE.test(seg)) ||
         (SIGN_OFF_START_RE.test(prev ?? "") &&
           /^[A-ZÆØÅ][a-zæøå]{1,24}[.!]?$/.test(seg)));

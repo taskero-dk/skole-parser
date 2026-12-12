@@ -171,7 +171,7 @@ export function isUndatedCozyAnticipationNoise(text, meta) {
         !CONCRETE_PREP_OR_LOGISTICS_GUARD_RE.test(text));
 }
 const GIFT_CAP_AFTER_RE = ubRegExp(String.raw `${UB_START}(?:gave|pakke(?:leg)?)\w*[^.!?]{0,75}?(?:(?:på|til|for|af)\s+|\(\s*)?(?:(?:maks\.?|max\.?|højst|op\s+til|under|ca\.?|omkring|mellem|fra)\s*(?:\d{1,4}\s*(?:[-–]|til)\s*)?|\d{1,4}\s*(?:[-–]|til)\s*)\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])\)?|${UB_START}(?:gave|pakke)(?!leg)\w*\s+(?:på|til)\s+(?:\d{1,3}\s*(?:[-–]|til)\s*)?\d{1,3}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])`, "gi");
-const GIFT_CAP_BEFORE_RE = ubRegExp(String.raw `${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)[^.!?\n]{0,35}(?:gave|pakke(?:leg)?)\w*${UB_END}`, "gi");
+const GIFT_CAP_BEFORE_RE = ubRegExp(String.raw `(?:${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)[^.!?\n]{0,35}(?:gave|pakke(?:leg)?)\w*${UB_END}|${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*(?:gave|pakke(?:leg)?)\w*\s*(?:(?:på|er)\s+|:\s*)?\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_]))`, "gi");
 const PAYMENT_CONTEXT_BEFORE_RE = wordWrap([
     "indbetal\\w*",
     "betal\\w*",

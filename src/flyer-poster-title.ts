@@ -5,7 +5,7 @@ import type { RawLlmItem } from "./types.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 export const INVITATION_FLYER_CUE_RE = wordWrap(
-  "inviterer(?:\\s+til)?|invitation|velkommen\\s+til|f[øo]dselsdag|foedselsdag|julehygge|juleklip\\w*|julefrokost|julemarked\\w*|adventshygge\\w*|vinterfest\\w*|nytårsopstart\\w*|klassearrangement\\w*|skolefest|klassefest|sommerfest|forældrefest|forældrekaffe|bedsteforældredag|lucia(?:optog)?|fastelavn|fællesspisning",
+  "inviterer(?:\\s+til)?|invitation|indbydelse|indbydes|velkommen\\s+til(?!\\s+at(?![\\p{L}\\d_]))|f[øo]dselsdag|foedselsdag|havefest|julehygge|juleklip\\w*|julefrokost|julemarked\\w*|adventshygge\\w*|vinterfest\\w*|nytårsopstart\\w*|klassearrangement\\w*|skolefest|klassefest|sommerfest|forældrefest|forældrekaffe|bedsteforældredag|lucia(?:optog)?|fastelavn|fællesspisning",
 );
 const MONTH_NAME_ALT =
   "januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec";

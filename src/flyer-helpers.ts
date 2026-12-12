@@ -41,7 +41,7 @@ const SECONDARY_PACK_CUE_RE =
 const DAY_OR_SLASH_DATE_LEAD_RE =
   /^(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|\d{1,2}[/.]\d{1,2})(?![\p{L}\d_])/iu;
 const SENTENCE_ABBR_MASK_RE =
-  /(?<![\p{L}\d_])(d|kl|su|s|nr|kr|ca|evt|pga|fx|tlf|bl\.a|f\.eks)\.(?=\s|$)/giu;
+  /(?<![\p{L}\d_])(d|kl|su|s|nr|kr|ca|evt|pga|fx|tlf|ml|maks|max|bl\.a|f\.eks)\.(?=\s|$)/giu;
 const ORDINAL_MONTH_MASK_RE =
   /(?<![\p{L}\d_])(\d{1,2})\.(?=\s+(?:jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec|klasse|årgang))/giu;
 const CLAUSE_SPLIT_RE =

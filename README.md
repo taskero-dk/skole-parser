@@ -92,28 +92,28 @@ Exact output from `extractHeuristicActions(...)`:
 
 ### 3-Layer Hybrid Pipeline
 
-1. **Layer 1 — Deterministic Preprocessing & OCR Cleanup (`pre-layer.ts`, `ocr-clean.ts`):** Normalizes OCR glitches (`normalizeOcrText`), strips hourly timetable rows and EasyIQ boilerplate (`stripTimetableBoilerplate`), extracts structured calendar lines (`extractStructuredCalendar`), and chunks prose (`<= 2.8 KB`) with deterministic FNV-1a hashes (`hashContent`).
-2. **Layer 2 — Heuristic Extractor or Local On-Device LLM (`heuristic-extractor.ts`, `prompts.ts`, `llm-json.ts`):** Runs offline heuristics (`extractHeuristicActions`) or feeds bounded chunks to an on-device LLM via `buildTextExtractionPrompt` / `buildCompactExtractionPrompt` / `buildImageExtractionPrompt`, then recovers malformed or truncated JSON via `parseLlmResponse` and `escapeRawControlCharsInJsonStrings`.
-3. **Layer 3 — Danish Grounding, Deduplication & Export (`post-layer.ts`, `danish-date.ts`, `date-grounding.ts`, `dedupe.ts`, `ics.ts`):** Resolves `DD/MM` dates across school-year rollovers (`resolveSchoolYearDate`, `groundDate`), extracts 8-digit RSVP phone links (`smsRsvpHref`), MobilePay boxes (`mobilePayBox`), and DKK amounts (`amountDkk`), merges/deduplicates reminders (`dedupeActions`), and exports RFC 5545 calendars (`buildIcsCalendar`).
+1. **Layer 1 - Deterministic Preprocessing & OCR Cleanup (`pre-layer.ts`, `ocr-clean.ts`):** Normalizes OCR glitches (`normalizeOcrText`), strips hourly timetable rows and EasyIQ boilerplate (`stripTimetableBoilerplate`), extracts structured calendar lines (`extractStructuredCalendar`), and chunks prose (`<= 2.8 KB`) with deterministic FNV-1a hashes (`hashContent`).
+2. **Layer 2 - Heuristic Extractor or Local On-Device LLM (`heuristic-extractor.ts`, `prompts.ts`, `llm-json.ts`):** Runs offline heuristics (`extractHeuristicActions`) or feeds bounded chunks to an on-device LLM via `buildTextExtractionPrompt` / `buildCompactExtractionPrompt` / `buildImageExtractionPrompt`, then recovers malformed or truncated JSON via `parseLlmResponse` and `escapeRawControlCharsInJsonStrings`.
+3. **Layer 3 - Danish Grounding, Deduplication & Export (`post-layer.ts`, `danish-date.ts`, `date-grounding.ts`, `dedupe.ts`, `ics.ts`):** Resolves `DD/MM` dates across school-year rollovers (`resolveSchoolYearDate`, `groundDate`), extracts 8-digit RSVP phone links (`smsRsvpHref`), MobilePay boxes (`mobilePayBox`), and DKK amounts (`amountDkk`), merges/deduplicates reminders (`dedupeActions`), and exports RFC 5545 calendars (`buildIcsCalendar`).
 
 ---
 
 ## Reproducible Evaluation Benchmark (`npm run bench`)
 
-Run `npm run bench` (source in [`bench/`](bench/)) to evaluate deterministic extraction across a **60-case anonymized synthetic Danish corpus** spanning EasyIQ, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula threads, OCR flyers, and adversarial noise traps:
+Run `npm run bench` (source in [`bench/`](bench/)) to evaluate deterministic extraction across a **100-case anonymized synthetic Danish corpus** spanning EasyIQ (including `0128` udskoling assignments), MinUddannelse, Meebook, Docendo, SystematicMomo, Aula threads, daycare (`dagtilbud`) notes, multi-column PDFs, crumpled OCR flyers (`æ/ø/å` noise), explicit `samtykke`/payment grouping, PE omission vs. cancellation, and adversarial noise traps:
 
 | Category | Cases | Expected | Predicted | TP | FP | FN | Precision | Recall | F1 | Critical Recall | Noise Rejection |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ugeplan | 30 | 50 | 47 | 46 | 1 | 4 | 97.9% | 92.0% | 94.8% | 91.7% | 100.0% |
-| aula_message | 10 | 10 | 9 | 9 | 0 | 1 | 100.0% | 90.0% | 94.7% | 100.0% | 100.0% |
-| ocr_slip | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
-| adversarial_noise | 10 | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| **Overall** | 60 | 71 | 67 | 65 | 2 | 6 | 97.0% | 91.5% | 94.2% | 95.0% | 100.0% |
+| ugeplan | 50 | 83 | 80 | 79 | 1 | 4 | 98.8% | 95.2% | 96.9% | 95.9% | 100.0% |
+| aula_message | 18 | 20 | 19 | 19 | 0 | 1 | 100.0% | 95.0% | 97.4% | 100.0% | 100.0% |
+| ocr_slip | 16 | 17 | 17 | 16 | 1 | 1 | 94.1% | 94.1% | 94.1% | 100.0% | 100.0% |
+| adversarial_noise | 16 | 2 | 2 | 2 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| **Overall** | 100 | 122 | 118 | 116 | 2 | 6 | 98.3% | 95.1% | 96.7% | 97.5% | 100.0% |
 
-- **Overall metrics (`evaluatePublicCorpus()`):** `60` cases, `71` expected actions, `67` predicted actions (`65` TP, `2` FP, `6` FN) - **Precision `97.0%`**, **Recall `91.5%`**, **F1 `94.2%`**, **Critical-Deadline Recall `95.0%` (`38/40`)**, **Noise-Trap Rejection `100.0%` (`14/14`)**.
-- **Benchmark files (`bench/`):** `bench/types.ts`, `bench/corpus-ugeplaner.ts` (30 weekly-plan cases), `bench/corpus-messages-ocr.ts` (30 message, OCR slip, and adversarial noise cases), and `bench/run-bench.ts` (`evaluatePublicCorpus()`, `formatBenchmarkMarkdown()`).
+- **Overall metrics (`evaluatePublicCorpus()`):** `100` cases, `122` expected actions, `118` predicted actions (`116` TP, `2` FP, `6` FN) - **Precision `98.3%`**, **Recall `95.1%`**, **F1 `96.7%`**, **Critical-Deadline Recall `97.5%` (`79/81`)**, **Noise-Trap Rejection `100.0%` (`20/20`)**.
+- **Benchmark files (`bench/`):** `bench/types.ts`, `bench/corpus-ugeplaner.ts` (30 baseline weekly-plan cases), `bench/corpus-extended-ugeplaner.ts` (20 extended weekly-plan, PDF, udskoling, PE, and daycare cases), `bench/corpus-messages-ocr.ts` (30 baseline message, OCR slip, and adversarial noise cases), `bench/corpus-extended-messages-ocr.ts` (20 extended samtykke, payment, daycare, crumpled OCR, and noise cases), and `bench/run-bench.ts` (`evaluatePublicCorpus()`, `formatBenchmarkMarkdown()`).
 
-### Unit & Regression Suite (`test/` - 37 Files)
+### Unit & Regression Suite (`test/` - 41 Files)
 
 | Test File | Scope |
 | --- | --- |
@@ -128,13 +128,13 @@ Run `npm run bench` (source in [`bench/`](bench/)) to evaluate deterministic ext
 | `test/v0310-polish.test.ts` | Save-the-date filtering, calendar lookahead cap, undated dedupe, `Bio` cinema excursions |
 | `test/generalization.test.ts` | Cross-school generalization across municipal naming, rooms, and canteens |
 | `test/core-aula-ocr-compat.test.ts` | `./core` vs `./aula` isolation, custom state/gear rules, `normalizeOcrText`, zero-network audit |
-| `test/public-benchmark.test.ts` | 60-case synthetic corpus invariants, zero-PII enforcement, deterministic regression floors |
+| `test/public-benchmark.test.ts` | 100-case synthetic corpus invariants, zero-PII enforcement, deterministic regression floors |
 
 ---
 
 ## Known Limitations, Recall Long-Tail & High-Stakes Deadlines
 
-Deterministic regex and rule engines have a **recall long-tail** on free-form Danish prose with implicit wording (e.g. indirect reminders lacking explicit cues), unusual abbreviations, or severely degraded OCR scans (the `8.5%` miss rate in the benchmark reflects these edge cases).
+Deterministic regex and rule engines have a **recall long-tail** on free-form Danish prose with implicit wording (e.g. indirect reminders lacking explicit cues), unusual abbreviations, or severely degraded OCR scans (the `4.9%` miss rate in the 100-case benchmark reflects these edge cases).
 
 For **safety-critical flows** - payments, field-trip permissions, and hard RSVP deadlines - do not rely on heuristics alone:
 
@@ -170,13 +170,13 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 1. **Immutable GitHub Release Tarball (with SHA-256 verification):**
    ```bash
-   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.2/skole-parser-0.3.2.tgz
-   sha256sum skole-parser-0.3.2.tgz   # compare with the SHA-256 published in the v0.3.2 release notes
-   npm install ./skole-parser-0.3.2.tgz
+   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.3/skole-parser-0.3.3.tgz
+   sha256sum skole-parser-0.3.3.tgz   # compare with the SHA-256 published in the v0.3.3 release notes
+   npm install ./skole-parser-0.3.3.tgz
    ```
-2. **Prebuilt GitHub Tag (`#v0.3.2`):**
+2. **Prebuilt GitHub Tag (`#v0.3.3`):**
    ```bash
-   npm install github:taskero-dk/skole-parser#v0.3.2
+   npm install github:taskero-dk/skole-parser#v0.3.3
    ```
 3. **npm Registry Readiness:** `package.json` includes `"publishConfig": { "access": "public", "provenance": true }` for public npm publishing.
 

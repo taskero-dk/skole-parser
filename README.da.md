@@ -4,7 +4,7 @@
 
 **Deterministisk, afhængighedsfri dansk skole- og forældretekst-parser under MIT-licens.**
 
-`skole-parser` er motoren bag [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*). Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* — **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
+`skole-parser` er motoren bag [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*). Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
 
 ---
 
@@ -86,17 +86,17 @@ Præcist JSON-output fra `extractHeuristicActions(...)`:
 
 ## Evalueringsbenchmark (`npm run bench`)
 
-Kør `npm run bench` mod det 60-cases anonymiserede syntetiske korpus i `bench/` (EasyIQ, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula og OCR-sedler) samt de 37 testfiler i `test/`:
+Kør `npm run bench` mod det 100-cases anonymiserede syntetiske korpus i `bench/` (EasyIQ inkl. `0128` udskoling, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula, dagtilbud, flerspaltede PDF'er, krøllede OCR-sedler, samtykke/betaling og idrætsaflysninger) samt de 41 testfiler i `test/`:
 
 | Category | Cases | Expected | Predicted | TP | FP | FN | Precision | Recall | F1 | Critical Recall | Noise Rejection |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ugeplan | 30 | 50 | 47 | 46 | 1 | 4 | 97.9% | 92.0% | 94.8% | 91.7% | 100.0% |
-| aula_message | 10 | 10 | 9 | 9 | 0 | 1 | 100.0% | 90.0% | 94.7% | 100.0% | 100.0% |
-| ocr_slip | 10 | 10 | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% | 100.0% | 100.0% |
-| adversarial_noise | 10 | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| **Overall** | 60 | 71 | 67 | 65 | 2 | 6 | 97.0% | 91.5% | 94.2% | 95.0% | 100.0% |
+| ugeplan | 50 | 83 | 80 | 79 | 1 | 4 | 98.8% | 95.2% | 96.9% | 95.9% | 100.0% |
+| aula_message | 18 | 20 | 19 | 19 | 0 | 1 | 100.0% | 95.0% | 97.4% | 100.0% | 100.0% |
+| ocr_slip | 16 | 17 | 17 | 16 | 1 | 1 | 94.1% | 94.1% | 94.1% | 100.0% | 100.0% |
+| adversarial_noise | 16 | 2 | 2 | 2 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| **Overall** | 100 | 122 | 118 | 116 | 2 | 6 | 98.3% | 95.1% | 96.7% | 97.5% | 100.0% |
 
-- **Samlet resultat:** `60` cases, `71` forventede handlinger, `67` forudsagte (`65` TP, `2` FP, `6` FN) - **Precision `97.0%`**, **Recall `91.5%`**, **F1 `94.2%`**, **Critical-Deadline Recall `95.0%` (`38/40`)**, **Noise-Trap Rejection `100.0%` (`14/14`)**.
+- **Samlet resultat:** `100` cases, `122` forventede handlinger, `118` forudsagte (`116` TP, `2` FP, `6` FN) - **Precision `98.3%`**, **Recall `95.1%`**, **F1 `96.7%`**, **Critical-Deadline Recall `97.5%` (`79/81`)**, **Noise-Trap Rejection `100.0%` (`20/20`)**.
 
 ---
 
@@ -106,12 +106,12 @@ Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18
 
 ```bash
 # 1) Verificérbar release-tarball (tjek SHA-256 mod release-noterne)
-curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.2/skole-parser-0.3.2.tgz
-sha256sum skole-parser-0.3.2.tgz
-npm install ./skole-parser-0.3.2.tgz
+curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.3/skole-parser-0.3.3.tgz
+sha256sum skole-parser-0.3.3.tgz
+npm install ./skole-parser-0.3.3.tgz
 
 # 2) Eller direkte via præbygget GitHub-tag
-npm install github:taskero-dk/skole-parser#v0.3.2
+npm install github:taskero-dk/skole-parser#v0.3.3
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.

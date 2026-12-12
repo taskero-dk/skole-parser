@@ -13,3 +13,9 @@ export declare function isExtraHardEvalNoise(trimmed: string, meta?: {
     date?: string | null;
     deadline?: string | null;
 }): boolean;
+/** Pattern matching explicit parent-directed consent requests while excluding municipal collection and third-person guides. */
+export declare const EXPLICIT_CONSENT_REQUEST_SOURCE: string;
+/** True when text explicitly asks parents to register, give, sign, or approve consent (`samtykke`). */
+export declare function hasExplicitConsentRequest(text: string): boolean;
+/** Filters generic helpdesk/support contact invitations ("Har du spørgsmål, er du velkommen til at kontakte os..."). */
+export declare function isSupportContactBoilerplateNoise(text: string): boolean;

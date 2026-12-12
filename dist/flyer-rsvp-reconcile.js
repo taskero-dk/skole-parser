@@ -1,4 +1,4 @@
-import { AULA_POST_META_LINE_RE, isNonDateDotPrefixBefore, isNonDateSlashUnitAfter, parseDanishDate, } from "./danish-date.js";
+import { AULA_POST_META_LINE_RE, isNonDateDotPrefixBefore, isNonDateSlashUnitAfter, normalizeMellemAbbrBeforeClock, parseDanishDate, RSVP_FOER_DEADLINE_SOURCE, } from "./danish-date.js";
 import { buildSmsRsvpHref } from "./dedupe.js";
 import { actionsMatchTopic, datedCoversUndatedChild, } from "./dedupe-helpers.js";
 import { extractDomainSet, hasConflictingDomain, setsOverlap, } from "./followup-delta.js";
@@ -9,7 +9,9 @@ export const SU_DOTS_MASK_RE = /(?<![\p{L}\d_])s\.\s*u(?:\.|(?![\p{L}\d_]))/giu;
 const DEADLINE_LEAD_RE = /(?<![\p{L}\d_])(?:s\.?\s*u\.?|senest|svar\s+udbedes|sidste\s+frist|frist|deadline|tilmelding(?:\s+senest)?|inden)(?![\p{L}\d_])/iu;
 const MONTH_NAME_ALT = "januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec";
 const EXPLICIT_DATE_TOKEN_RE = ubRegExp(String.raw `${UB_START}\d{4}-\d{2}-\d{2}${UB_END}|(?:^|[^\d])(\d{1,2}\/\d{1,2}(?:\/\d{2,4}|-(?:[2-9]\d|\d{4})(?![/.]\d))?)(?=$|[^\d])|(?:d\.\s*)?\d{1,2}\.?\s+(?:${MONTH_NAME_ALT})\.?(?:\s+\d{4})?(?=$|[^\p{L}\d_])|(?:^|[^\d])(?:[Dd]\.\s*)?\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\.?(?=$|[^\d:])`, "gi");
-const MASKED_DOT_ABBR_RE = /(?<![\p{L}\d_])(su|d|kl|nr|ca|evt|pga|bl\.a|f\.eks)\./giu;
+const MASKED_DOT_ABBR_RE = /(?<![\p{L}\d_])(su|d|kl|nr|ca|evt|pga|ml|maks|max|bl\.a|f\.eks)\./giu;
+const SLASH_DATE_PREFIX_RE = ubRegExp(String.raw `(?:${UB_START}(?:d|den)\.?|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s*$`, "i");
+const RSVP_FOER_SLICE_RE = ubRegExp(RSVP_FOER_DEADLINE_SOURCE, "i");
 const BARE_DOT_TIME_RANGE_SCAN_RE = /(?<![\d.])(2[0-3]|[01]?\d)\.(\d{2})(\s*(?:[-–—]|til)\s*)(2[0-3]|[01]?\d)\.(\d{2})(?![\d./])/gi;
 const KL_OR_FRA_TIME_RE = /(?<![\p{L}\d_])(?:kl\.?\s*|fra\s+)\d{1,2}[.:]\d{2}(?:\s*[-–]\s*\d{1,2}[.:]\d{2})?/giu;
 const BARE_COLON_TIME_RANGE_RE = /(?<![\p{L}\d_])\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?(?![\p{L}\d_])/gu;
@@ -20,7 +22,7 @@ const lastClause = (s) => s.replace(/.*[.!?;|]/, "").replaceAll("\uE000", ".");
 export const unmaskDateScan = (s) => s.replaceAll("\uE000", ".");
 function blankClockTimesForDateScan(line) {
     const blank = (m) => " ".repeat(m.length);
-    return maskProseClockTimes(line)
+    return maskProseClockTimes(normalizeMellemAbbrBeforeClock(line))
         .replace(KL_OR_FRA_TIME_RE, blank)
         .replace(BARE_DOT_TIME_RANGE_SCAN_RE, (m, ...a) => {
         const at = (k) => String(a[k] ?? "");
@@ -79,7 +81,9 @@ export function extractNonDeadlineEventDates(text, todayIso) {
             const t0 = idx + (/^\D/.test(full) ? 1 : 0);
             const before = unmaskDateScan(masked.slice(Math.max(0, t0 - 20), t0));
             const after = unmaskDateScan(masked.slice(idx + full.length));
-            if (/^\d{1,2}\/\d{1,2}$/.test(token) && isNonDateSlashUnitAfter(after))
+            if (/^\d{1,2}\/\d{1,2}$/.test(token) &&
+                isNonDateSlashUnitAfter(after) &&
+                !SLASH_DATE_PREFIX_RE.test(before))
                 continue;
             if (/^\d{1,2}\.\d{1,2}/.test(token) && isNonDateDotPrefixBefore(before))
                 continue;
@@ -87,7 +91,9 @@ export function extractNonDeadlineEventDates(text, todayIso) {
             if (!iso)
                 continue;
             const slice = masked.slice(lastBoundary, idx);
+            const sliceWithTok = masked.slice(lastBoundary, idx + full.length);
             const dl = DEADLINE_LEAD_RE.test(lastClause(slice)) ||
+                RSVP_FOER_SLICE_RE.test(lastClause(sliceWithTok)) ||
                 (lineDates === 0 &&
                     !/[.!?;|]/.test(slice) &&
                     !DATO_LINE_RE.test(trimmed) &&

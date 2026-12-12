@@ -1,9 +1,10 @@
-import { diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
+import { addDaysIso, diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
+import { resolveDocAnchorContext } from "./date-grounding.js";
 import { dedupeActions, mergeSameDocBirthdayAndRsvp } from "./dedupe.js";
 import { isActionableUndatedOnnxHusk } from "./excursion-guards.js";
 import { coalesceParagraphs, extractNonDeadlineEventDates, } from "./flyer-helpers.js";
 import { isHardAnchoredOnnxAction } from "./governance-and-ocr-guards.js";
-import { advanceSegmentDateState, isCohesiveBirthdayDocument, mergeBlockContinuations, mondayOfDateIso, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
+import { advanceSegmentDateState, isCohesiveBirthdayDocument, mergeBlockContinuations, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
 import { isLlmNoiseAction, isOnnxCandidateNoise, isProceedsToClassFundOnly, MENU_DOC_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
 import { findTimeExpression } from "./ocr-clean.js";
 import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
@@ -15,6 +16,7 @@ import { hasConcreteActionAnchor, isStandingPolicyRule, } from "./standing-rule-
 import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const MAX_RESCUE_CANDIDATES = 16;
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
+const REL_TOMORROW_RE = wordWrap("i\\s+morgen");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw `${UB_START}uge\s*\d+`, "i");
 /** Extracts uncaptured Danish prose/post segments as candidates for CPU ONNX recall rescue. */
@@ -23,17 +25,7 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
     if (source === "calendar" || source === "timetable")
         return [];
     const cancelledDates = collectCancelledActionDates(existingActions, options.child);
-    const anchorToday = options.publishedDateIso ?? options.today;
-    const isStaleDoc = Boolean(source !== "photo" &&
-        options.publishedDateIso &&
-        options.publishedDateIso < options.today);
-    const isPastWeek = Boolean(source !== "photo" &&
-        options.weekStartIso &&
-        options.weekStartIso < options.today);
-    const anchorWeekStart = options.weekStartIso ??
-        (isStaleDoc && options.publishedDateIso
-            ? mondayOfDateIso(options.publishedDateIso)
-            : undefined);
+    const { anchorToday, isStalePublishedDoc: isStaleDoc, anchorWeekStart, rollForwardToday, } = resolveDocAnchorContext({ ...options, source });
     const prep = prepareTextChunks(rawText, {
         today: options.today,
         child: options.child,
@@ -42,9 +34,11 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
     const bodyToScan = prep.chunks.map((c) => c.text).join("\n\n");
     if (!bodyToScan.trim())
         return [];
-    const rollForwardToday = isStaleDoc || isPastWeek ? undefined : options.today;
     const bodyDates = extractExplicitDates(bodyToScan, anchorToday);
     const hasRelToday = REL_TODAY_RE.test(bodyToScan);
+    const staleRelTomorrowIso = isStaleDoc && options.publishedDateIso && REL_TOMORROW_RE.test(bodyToScan)
+        ? addDaysIso(options.publishedDateIso, 1)
+        : null;
     const staleCancelBody = isStaleDoc &&
         options.publishedDateIso &&
         bodyDates.length === 0 &&
@@ -55,7 +49,11 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
             ? (bodyDates[bodyDates.length - 1] ?? null)
             : isStaleDoc && (hasRelToday || staleCancelBody)
                 ? (options.publishedDateIso ?? null)
-                : null
+                : staleRelTomorrowIso &&
+                    bodyDates.length === 0 &&
+                    staleRelTomorrowIso <= options.today
+                    ? staleRelTomorrowIso
+                    : null
         : null;
     let inheritedDate = prep.calendarEntries.length === 1
         ? (prep.calendarEntries[0]?.date ?? null)
@@ -171,7 +169,7 @@ export function applyOnnxGateToActions(params) {
         }
         kept.push(action);
     }
-    const anchorToday = params.options.publishedDateIso ?? params.options.today;
+    const { anchorToday, anchorWeekStart, rollForwardToday } = resolveDocAnchorContext(params.options);
     const keptCancelledDates = collectCancelledActionDates(kept, params.options.child);
     const rescueItems = [];
     const rescueCands = params.rescueCandidates ?? [];
@@ -185,7 +183,7 @@ export function applyOnnxGateToActions(params) {
         if (actionableProb < rescueThreshold)
             continue;
         const explicitDates = extractExplicitDates(cand.segment, anchorToday);
-        const deadline = extractDeadlineFromText(cand.segment, anchorToday, params.options.weekStartIso);
+        const deadline = extractDeadlineFromText(cand.segment, anchorToday, anchorWeekStart, { rollForwardToday, allowRollForward: Boolean(rollForwardToday) });
         const itemType = mapOnnxLabelToItemType(score.label, cand.segment);
         const nonDeadlineDate = pickNonDeadlineSegmentDate(cand.segment, explicitDates, deadline, anchorToday) ?? (deadline ? null : cand.inheritedDate);
         if (isTripOrPackBlockedByCancellation(nonDeadlineDate, itemType, keptCancelledDates))
@@ -228,7 +226,7 @@ export function applyOnnxGateToActions(params) {
             child: params.options.child,
             source: params.options.source ?? "prose",
             includePast: params.options.includePast,
-            weekStartIso: params.options.weekStartIso,
+            weekStartIso: anchorWeekStart,
             subjectHint: params.options.subjectHint,
             publishedDateIso: params.options.publishedDateIso,
         }).actions.filter((a) => !isLlmNoiseAction(a))

@@ -3,7 +3,7 @@ import { DEFAULT_CALENDAR_LOOKAHEAD_DAYS, HARD_FUTURE_ACTION_RE, IN_SCHOOL_VISIT
 import { extractExplicitDates } from "./danish-date.js";
 import { isParentAckReplyNoise, isParentQuestionNoise, isRoutineHomeworkOnly, stripQuotedTitles, } from "./excursion-guards.js";
 import { isBareContactLine, isBarePhotoHeaderAction, isBarePhotoHeaderLine, isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, isUndatedCurriculumOrPickupNoise, isUndatedOptionalVolunteerNoise, KL_OR_PHONE_OR_URL_RE, } from "./governance-and-ocr-guards.js";
-import { isExtraHardEvalNoise } from "./hard-eval-guards.js";
+import { isExtraHardEvalNoise, isSupportContactBoilerplateNoise, } from "./hard-eval-guards.js";
 import { BLANK_FORM_OCR_RE, COZY_NOISE_RE, isConversationalNoNewsIntro, isPastRecapNoise, isProceedsToClassFundOnly, isPureVikarStaffingNoise, isUndatedCozyAnticipationNoise, isWarmRecapLeadNoise, OPTIONAL_FLYER_RE, stripClassFundWords, stripGiftBudgetCaps, UNIT_PRICE_LINE_RE, UNIT_PRICE_OVERRIDE_RE, } from "./noise-recap-guards.js";
 import { normalizeSalutationKerning } from "./ocr-danish-repair.js";
 import { isBarePackingSectionHeading, isPackingSubbulletNoise, } from "./pdf-layout-normalize.js";
@@ -39,6 +39,7 @@ function isSharedChatterOrGovernanceNoise(text) {
     return (isInstitutionalBudgetOrGovernanceNoise(text) ||
         isCanteenMenuPriceNoise(text) ||
         isUndatedOptionalVolunteerNoise(text) ||
+        isSupportContactBoilerplateNoise(text) ||
         OPTIONAL_FLYER_RE.test(text) ||
         BLANK_FORM_OCR_RE.test(text) ||
         (IN_SCHOOL_VISITOR_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text)) ||
@@ -87,14 +88,11 @@ export function isNoiseSegment(segment) {
         isParentAckReplyNoise(trimmed) ||
         isBarePackingSectionHeading(trimmed) ||
         isPackingSubbulletNoise(trimmed) ||
-        isUndatedCurriculumOrPickupNoise(trimmed)) {
-        return true;
-    }
-    if (isSharedChatterOrGovernanceNoise(trimmed) ||
+        isUndatedCurriculumOrPickupNoise(trimmed) ||
+        isSharedChatterOrGovernanceNoise(trimmed) ||
         isConversationalNoNewsIntro(trimmed) ||
-        isUndatedCozyAnticipationNoise(trimmed)) {
+        isUndatedCozyAnticipationNoise(trimmed))
         return true;
-    }
     const unquotedTrimmed = stripQuotedTitles(trimmed);
     const baseCueTarget = STORY_WORD_RE.test(unquotedTrimmed)
         ? unquotedTrimmed

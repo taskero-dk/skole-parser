@@ -94,7 +94,7 @@ export function partitionUgeplanSections(sections, plainText) {
 }
 /** True when one or more weekly plan docs cover >=2 days with substantive daily content. */
 export function hasSubstantiveDailyContent(docs) {
-    const planDocs = docs.filter((d) => d.provider !== "Huskelisten");
+    const planDocs = docs.filter((d) => d.provider !== "Huskelisten" && d.provider !== "EasyIQ Opgaver");
     if (planDocs.length === 0)
         return false;
     const dayKeys = new Set();

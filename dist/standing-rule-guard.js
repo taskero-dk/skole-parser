@@ -52,6 +52,7 @@ export const EARLY_DISMISSAL_SOURCE = [
     ubWrap("(?:skoledagen|skolen|undervisningen|eleverne|børnene|vi)\\s+slutter\\s+(?:allerede\\s+)?kl\\.?\\s*\\d{1,2}"),
     ubWrap("slutter\\s+(?:skoledagen\\s+|dagen\\s+)?allerede\\s+kl\\.?\\s*\\d{1,2}"),
     ubWrap("(?:lukker|slutter)\\s+(?:[\\p{L}\\d'.&–-]+\\s+){0,5}(?:tidligt|tidligere|allerede)\\s+kl\\.?\\s*\\d{1,2}"),
+    ubWrap("slår\\s+dørene\\s+i\\s+(?:tidligt|allerede\\s+kl\\.?\\s*\\d{1,2}|kl\\.?\\s*\\d{1,2})"),
     ubWrap("møder\\s+(?:[\\p{L}\\d'.&–-]+\\s+){0,5}først\\s+kl\\.?\\s*\\d{1,2}"),
     ubWrap("lukker\\s+(?:tidligt|allerede\\s+kl\\.?\\s*\\d{1,2}|kl\\.?\\s*\\d{1,2}(?:[:.]\\d{2})?)"),
     ubWrap("kort\\s+skoledag"),
@@ -143,8 +144,10 @@ const STANDING_POLICY_RES = [
         String.raw `${UB_START}skiftetøj\s+i\s+(?:kurv\w*|kasse\w*|garderob\w*|hyld\w*)${UB_END}`,
     ].join("|"), "i"),
     ubRegExp(String.raw `${UB_START}(?:holder\s+åbent|åbent\s+(?:bibliotek|hus)|åbningstid\w*)${UB_END}[^.!?\n]{0,60}(?:${UB_START}den\s+(?:første|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag\s+i\s+(?:hver\s+)?måneden${UB_END}|${UB_START}hver\s+(?:man|tirs|ons|tors|fre|lør|søn)dag${UB_END})`, "i"),
+    wordWrap("mærke\\s+[^.!?\\n]{1,45}\\s+med\\s+navn"),
+    wordWrap("fortsat\\s+i\\s+(?:stuens|klassens|børnehavens|vuggestuens|sfo(?:'?ens)?)\\s+køleskab"),
 ];
-const RECURRING_WEEKDAY_RE = ubRegExp(String.raw `${UB_START}(?:(?:den\s+)?(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+|hver\s+(?:anden\s+)?)(?:man|tirs|ons|tors|fre|lør|søn)dag(?:\s+i\s+(?:hver\s+)?(?:måned(?:en)?|mdr\.?))?${UB_END}`, "gi");
+const RECURRING_WEEKDAY_RE = ubRegExp(String.raw `${UB_START}(?:(?:(?:den\s+)?(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+|hver\s+(?:anden\s+)?)(?:man|tirs|ons|tors|fre|lør|søn)dag(?:\s+i\s+(?:hver\s+)?(?:måned(?:en)?|mdr\.?))?|(?:(?:(?:hver|denne|næste|naeste)\s+)?måneds|månedens)\s+(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag)${UB_END}`, "gi");
 const LIABILITY_DISCLAIMER_RE = ubRegExp(String.raw `${UB_START}(?:på\s+(?:(?:børnenes|elevernes|barnets|forældrenes|deres|jeres)\s+)?eget\s+ansvar|tager\s+(?:desværre\s+|heller\s+)?ikke\s+ansvar(?:\s+(?:for|i))?|på\s+forældrenes\s+(?:eget\s+)?ansvar)${UB_END}`, "i");
 const LIABILITY_IMPERATIVE_EXEMPT_RE = wordWrap("husk|pak(?:ke)?|skal\\s+(?:have|tage)|medbring(?:e|er)?|aflyst|lukket|udflugt\\w*|lejrskole\\w*|senest|deadline|tilmelding|forældremøde\\w*|fødselsdag\\w*");
 export const SPECIAL_BRING_DAY_SOURCE = ubWrap("legetøjsdag\\w*|bamsedag\\w*|cykeldag\\w*|løbehjulsdag\\w*|udklædningsdag\\w*|pyjamasdag\\w*|nattøjsdag\\w*");

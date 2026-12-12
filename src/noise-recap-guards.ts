@@ -262,7 +262,7 @@ const GIFT_CAP_AFTER_RE = ubRegExp(
   "gi",
 );
 const GIFT_CAP_BEFORE_RE = ubRegExp(
-  String.raw`${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)[^.!?\n]{0,35}(?:gave|pakke(?:leg)?)\w*${UB_END}`,
+  String.raw`(?:${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)[^.!?\n]{0,35}(?:gave|pakke(?:leg)?)\w*${UB_END}|${UB_START}(?:maks\.?|max\.?|højst|op\s+til)\s*(?:gave|pakke(?:leg)?)\w*\s*(?:(?:på|er)\s+|:\s*)?\d{1,4}(?:[,.]\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_]))`,
   "gi",
 );
 const PAYMENT_CONTEXT_BEFORE_RE = wordWrap([

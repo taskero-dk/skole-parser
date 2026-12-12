@@ -1,6 +1,9 @@
 import { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate } from "./iso-date.ts";
 export { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, };
 export declare const AULA_POST_META_LINE_RE: RegExp;
+export declare const RSVP_FOER_DEADLINE_SOURCE: string;
+/** Replaces time-range abbreviation `ml.` ("mellem") before clock times so preceding slash dates are not rejected as milliliters (`ml`). */
+export declare function normalizeMellemAbbrBeforeClock(text: string): string;
 /** Returns true when text immediately following a `N/M` slash token indicates a fraction, grade, or speed unit rather than a date. */
 export declare function isNonDateSlashUnitAfter(after: string): boolean;
 /** Returns true when text immediately preceding a `N.M` dot token indicates a chapter, section, task, page, or clock marker. */

@@ -57,8 +57,16 @@ const PAST_WEEKDAY_IDIOM_GLOBAL_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s
 const FORWARD_WEEKDAY_CUE_RE = wordWrap("(?:på|inden|senest|til|før)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)");
 const MULTI_WEEKDAY_RE = wordWrap("(?:(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
 const DEADLINE_SU_DOTS_RE = ubRegExp(String.raw `${UB_START}s\.\s*u(?:\.|${UB_END})`, "gi");
-const DEADLINE_ABBR_MASK_RE = ubRegExp(String.raw `${UB_START}(su|d|kl|nr)\.`, "gi");
-const DEADLINE_TRIGGER_RE = ubRegExp(String.raw `(?:${UB_START}(?:senest|inden|sidste\s+frist|(?:ny|forlænget|opdateret)\s+frist|frist(?:en)?(?=\s*(?:er(?:\s+(?:forlænget|ændret|flyttet|rykket))?|:|(?:d\.?|den)\s*\d|\d{1,2}[/.]\d{1,2}|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen))|deadline)${UB_END}|${UB_START}(?:s\uE000u|su)(?=\s|\uE000|:|$)|${UB_START}komment[eé]r(?:e)?${UB_END}(?:[^.!?\n…]|\.(?!\s+[A-ZÆØÅ]|$)){0,40}${UB_START}(?:før|inden)${UB_END})[^.!?\n…]{0,75}[^\s.!?\n…]*|${UB_START}(?:d\uE000?\s*)?\d{1,2}(?:\uE000|\/)\d{1,2}(?:(?:\uE000|\/)\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)(?=\s|\uE000|:|\d|${UB_END})`, "gi");
+const DEADLINE_ABBR_MASK_RE = ubRegExp(String.raw `${UB_START}(su|d|kl|nr|ml|maks|max)\.`, "gi");
+const RSVP_FOER_VERB_SOURCE = String.raw `(?:giv(?:e|er)?\s+(?:gerne\s+)?(?:os\s+|mig\s+)?besked|send(?:e)?\s+(?:gerne\s+)?besked|bekræft(?:e)?|meld(?:e)?\s+tilbage|indberet(?:tes|te)?|upload(?:es|e)?|aflever(?:es|e)?|tilmeld(?:es|e)?|svar(?:e)?)`;
+export const RSVP_FOER_DEADLINE_SOURCE = String.raw `${UB_START}${RSVP_FOER_VERB_SOURCE}${UB_END}(?:[^.!?\n…]|\.(?!\s+[A-ZÆØÅ]|$)){0,110}${UB_START}før(?=\s+(?:(?:kl|d)[.\uE000]?\s*\d|den\s+\d|\d|(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen)(?=$|[^\p{L}\d_])))`;
+const DEADLINE_TRIGGER_RE = ubRegExp(String.raw `(?:${UB_START}(?:senest|inden|sidste\s+frist|(?:ny|forlænget|opdateret)\s+frist|frist(?:en)?(?=\s*(?:er(?:\s+(?:forlænget|ændret|flyttet|rykket))?|:|(?:d\.?|den)\s*\d|\d{1,2}[/.]\d{1,2}|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen))|deadline)${UB_END}|${UB_START}(?:s\uE000u|su)(?=\s|\uE000|:|$)|${UB_START}komment[eé]r(?:e)?${UB_END}(?:[^.!?\n…]|\.(?!\s+[A-ZÆØÅ]|$)){0,40}${UB_START}(?:før|inden)${UB_END}|${RSVP_FOER_DEADLINE_SOURCE})[^.!?\n…]{0,75}[^\s.!?\n…]*|${UB_START}(?:d\uE000?\s*)?\d{1,2}(?:\uE000|\/)\d{1,2}(?:(?:\uE000|\/)\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)(?=\s|\uE000|:|\d|${UB_END})`, "gi");
+const ML_BETWEEN_BEFORE_CLOCK_RE = ubRegExp(String.raw `${UB_START}ml\.?(?=\s+(?:kl\.?\s*)?\d{1,2}[:.]\d{2})`, "gi");
+const SLASH_DATE_PREFIX_BEFORE_RE = ubRegExp(String.raw `(?:${UB_START}(?:d|den)\.?|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s*$`, "i");
+/** Replaces time-range abbreviation `ml.` ("mellem") before clock times so preceding slash dates are not rejected as milliliters (`ml`). */
+export function normalizeMellemAbbrBeforeClock(text) {
+    return text.replace(ML_BETWEEN_BEFORE_CLOCK_RE, "mellem");
+}
 /** Returns true when text immediately following a `N/M` slash token indicates a fraction, grade, or speed unit rather than a date. */
 export function isNonDateSlashUnitAfter(after) {
     return SLASH_UNIT_AFTER_RE.test(after);
@@ -68,7 +76,7 @@ export function isNonDateDotPrefixBefore(before) {
     return DOT_PREFIX_BEFORE_RE.test(before);
 }
 function stripClockTimes(text) {
-    return maskProseClockTimes(text)
+    return maskProseClockTimes(normalizeMellemAbbrBeforeClock(text))
         .replace(STRIP_KL_CLOCK_RE, " ")
         .replace(STRIP_RANGE_CLOCK_RE, " ")
         .replace(STRIP_COLON_CLOCK_RE, " ");
@@ -86,12 +94,17 @@ function collectExplicitMatches(text, todayIso) {
         if (!m[1] || !m[2])
             continue;
         const idx = m.index ?? 0;
+        const tokenStart = idx + (/^\D/.test(m[0]) ? 1 : 0);
+        const before = cleaned.slice(Math.max(0, tokenStart - 20), tokenStart);
         const after = cleaned.slice(idx + m[0].length);
         const dashYear = m[4] && (m[4].length === 4 || Number(m[4]) >= 20)
             ? Number(m[4])
             : undefined;
         const year = m[3] ? Number(m[3]) : dashYear;
-        if (!m[3] && dashYear === undefined && isNonDateSlashUnitAfter(after)) {
+        if (!m[3] &&
+            dashYear === undefined &&
+            isNonDateSlashUnitAfter(after) &&
+            !SLASH_DATE_PREFIX_BEFORE_RE.test(before)) {
             continue;
         }
         const iso = resolveSchoolYearDate(Number(m[2]), Number(m[1]), todayIso, year);

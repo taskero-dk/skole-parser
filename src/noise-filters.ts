@@ -34,7 +34,10 @@ import {
   isUndatedOptionalVolunteerNoise,
   KL_OR_PHONE_OR_URL_RE,
 } from "./governance-and-ocr-guards.ts";
-import { isExtraHardEvalNoise } from "./hard-eval-guards.ts";
+import {
+  isExtraHardEvalNoise,
+  isSupportContactBoilerplateNoise,
+} from "./hard-eval-guards.ts";
 import {
   BLANK_FORM_OCR_RE,
   COZY_NOISE_RE,
@@ -147,6 +150,7 @@ function isSharedChatterOrGovernanceNoise(text: string): boolean {
     isInstitutionalBudgetOrGovernanceNoise(text) ||
     isCanteenMenuPriceNoise(text) ||
     isUndatedOptionalVolunteerNoise(text) ||
+    isSupportContactBoilerplateNoise(text) ||
     OPTIONAL_FLYER_RE.test(text) ||
     BLANK_FORM_OCR_RE.test(text) ||
     (IN_SCHOOL_VISITOR_RE.test(text) && !HARD_FUTURE_ACTION_RE.test(text)) ||
@@ -214,17 +218,12 @@ export function isNoiseSegment(segment: string): boolean {
     isParentAckReplyNoise(trimmed) ||
     isBarePackingSectionHeading(trimmed) ||
     isPackingSubbulletNoise(trimmed) ||
-    isUndatedCurriculumOrPickupNoise(trimmed)
-  ) {
-    return true;
-  }
-  if (
+    isUndatedCurriculumOrPickupNoise(trimmed) ||
     isSharedChatterOrGovernanceNoise(trimmed) ||
     isConversationalNoNewsIntro(trimmed) ||
     isUndatedCozyAnticipationNoise(trimmed)
-  ) {
+  )
     return true;
-  }
   const unquotedTrimmed = stripQuotedTitles(trimmed);
   const baseCueTarget = STORY_WORD_RE.test(unquotedTrimmed)
     ? unquotedTrimmed

@@ -14,6 +14,7 @@ import {
   isInstitutionalBudgetOrGovernanceNoise,
 } from "./governance-and-ocr-guards.ts";
 import {
+  hasExplicitConsentRequest,
   hasExtraBirthdayCue,
   hasExtraExcursionClassificationCue,
   hasExtraExplicitRsvpFormCue,
@@ -69,10 +70,10 @@ const LUKKET_TOKEN_RE = ubRegExp(`${UB_START}lukket${UB_END}`, "gi");
 const SAME_SENT = String.raw`(?:[^.!?\n]|\.(?!\s+[A-ZÆØÅ]|$))`;
 const EXPLICIT_RSVP_DEADLINE_RE = ubRegExp(
   [
-    String.raw`${UB_START}tilmelding\w*${UB_END}${SAME_SENT}{0,80}${UB_START}(?:senest|inden)${UB_END}`,
-    String.raw`${UB_START}(?:senest|inden)${UB_END}${SAME_SENT}{0,80}${UB_START}tilmelding\w*${UB_END}`,
-    String.raw`${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden|frist\w*)${UB_END}`,
-    String.raw`${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}samtykke(?:seddel|sedlen|erklæring\w*)?${UB_END}`,
+    String.raw`${UB_START}tilmelding\w*${UB_END}${SAME_SENT}{0,80}${UB_START}(?:senest|inden|før)${UB_END}`,
+    String.raw`${UB_START}(?:senest|inden|før)${UB_END}${SAME_SENT}{0,80}${UB_START}tilmelding\w*${UB_END}`,
+    String.raw`${UB_START}(?:\p{L}*samtykke(?:seddel|sedlen|erklæring\w*)?|tilladelse\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden|før|frist\w*)${UB_END}`,
+    String.raw`${UB_START}(?:senest|inden|før|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}(?:\p{L}*samtykke(?:seddel|sedlen|erklæring\w*)?|tilladelse\w*)${UB_END}`,
     String.raw`${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}${SAME_SENT}{0,90}${UB_START}(?:senest|inden\s+(?:kl\.?|d\.?|\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\s+morgen|weekenden)|(?:sidste\s+|ny\s+|forlænget\s+)?frist\w*)${UB_END}`,
     String.raw`${UB_START}(?:senest|inden|frist\w*)${UB_END}${SAME_SENT}{0,90}${UB_START}log(?:ge)?\s+(?:ind\s+)?på\s+aula${UB_END}`,
     KOMMENTER_DEADLINE_SOURCE,
@@ -82,7 +83,7 @@ const EXPLICIT_RSVP_DEADLINE_RE = ubRegExp(
 const SWAPPED_AROUND_RE = wordWrap("byttet\\s+rundt");
 const SU_TOKEN_RE = ubRegExp(String.raw`${UB_START}s\.?\s*u(?=\.|:|\s|$)`, "i");
 const INVITE_ONLY_RE = wordWrap(
-  "inviterer(?:\\s+til)?|invitation|velkommen\\s+til",
+  "inviterer(?:\\s+til)?|invitation|velkommen\\s+til(?!\\s+at(?![\\p{L}\\d_]))",
 );
 const LEAD_RSVP_RE = ubRegExp(
   String.raw`^\s*(?:s\.?\s*u\.?|svarfrist)${UB_END}`,
@@ -153,6 +154,7 @@ export function classifyItemType(
   }
   const hasRsvpCue =
     hasExplicitRsvpDeadline ||
+    hasExplicitConsentRequest(text) ||
     /svarfrist|tilmelding|indskrivning|sidste\s+frist|deadline\s+for/i.test(
       text,
     ) ||

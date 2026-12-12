@@ -4,6 +4,16 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-11
+
+### Added
+- Expanded the public synthetic multi-platform benchmark (`bench/`) from 60 to 100 anonymized cases (`corpus-extended-ugeplaner.ts` and `corpus-extended-messages-ocr.ts`), adding coverage for multi-column PDF layouts, EasyIQ `0128` udskoling assignments vs. routine homework, Meebook, MinUddannelse, Docendo, crumpled OCR flyers (`æ/ø/å` kerning and `O`/`l` digit noise), explicit `samtykke` and payment grouping, PE omission vs. explicit cancellation, and daycare (`dagtilbud`) notices.
+- Added optional `normalizeOcr` support on `BenchmarkCase` in `bench/types.ts` and `bench/run-bench.ts` so multi-column PDF text-layer cases run through `normalizeOcrText` cleanly.
+
+### Changed
+- Updated `test/public-benchmark.test.ts` to assert 100 unique zero-PII synthetic cases and stricter regression floors (`98.3%` Precision, `95.1%` Recall, `96.7%` F1, `97.5%` Critical Recall, `100.0%` Noise Rejection across 41 Vitest suites).
+- Updated `README.md`, `README.da.md`, and `CONTRIBUTING.md` for `v0.3.3` release readiness.
+
 ## [0.3.2] - 2026-12-06
 
 ### Fixed

@@ -1,3 +1,7 @@
+import {
+  classifySameDayBirthdayPair,
+  extractPassiveCalendarBirthdayName,
+} from "./birthday-dedupe.ts";
 import { addDaysIso, diffDaysIso } from "./danish-date.ts";
 import {
   actionsMatchTopic,
@@ -149,6 +153,8 @@ function mergeDuplicatePair(
   const bUndated = isUndatedAction(b);
   const aGenericInvite = isGenericUndatedInviteAction(a);
   const bGenericInvite = isGenericUndatedInviteAction(b);
+  const aPassiveBday = Boolean(extractPassiveCalendarBirthdayName(a));
+  const bPassiveBday = Boolean(extractPassiveCalendarBirthdayName(b));
   const [winner, loser] =
     aWeakWeekend !== bWeakWeekend
       ? aWeakWeekend
@@ -162,9 +168,14 @@ function mergeDuplicatePair(
           ? aGenericInvite
             ? [b, a]
             : [a, b]
-          : richnessScore(a) >= richnessScore(b)
-            ? [a, b]
-            : [b, a];
+          : aPassiveBday !== bPassiveBday
+            ? aPassiveBday
+              ? [b, a]
+              : [a, b]
+            : richnessScore(a) >= richnessScore(b)
+              ? [a, b]
+              : [b, a];
+  const mergedChild = winner.child?.trim() || loser.child?.trim() || undefined;
   const phone = winner.rsvpPhone ?? loser.rsvpPhone;
   const deadline = winner.deadline ?? loser.deadline;
   const rawDate = winner.date ?? loser.date;
@@ -174,6 +185,7 @@ function mergeDuplicatePair(
       : rawDate;
   return {
     ...winner,
+    ...(mergedChild ? { child: mergedChild } : {}),
     date,
     deadline,
     timePlace: winner.timePlace ?? loser.timePlace,
@@ -246,6 +258,15 @@ function isDuplicateMatch(
       datedCoversUndatedChild(dated.child, undated.child) &&
       actionsMatchTopic(dated, undated)
     );
+  }
+  if (
+    existing.type === "foedselsdag" &&
+    item.type === "foedselsdag" &&
+    sameDayPair(existing, item)
+  ) {
+    const bdayClass = classifySameDayBirthdayPair(existing, item);
+    if (bdayClass === "match") return true;
+    if (bdayClass === "distinct") return false;
   }
   if ((existing.child ?? "") !== (item.child ?? "")) return false;
   const sameDay =

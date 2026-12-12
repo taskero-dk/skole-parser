@@ -15,7 +15,7 @@ const KLASSEKASSE_OR_MP_RE = /(?<![\p{L}\d_])(?:klassekasse|mobilepay)(?![\p{L}\
 const PAYMENT_FLYER_CUE_RE = /(?<![\p{L}\d_])(?:(?:klassekasse\w*|mobilepay|indbetal\w*|betal(?:ing|es)?)(?![\p{L}\d_])|(?:pris|beløb)\s*:\s*\d)/iu;
 const SECONDARY_PACK_CUE_RE = /(?<![\p{L}\d_])(?:medbring\w*|pakkeleg)(?![\p{L}\d_])/iu;
 const DAY_OR_SLASH_DATE_LEAD_RE = /^(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|\d{1,2}[/.]\d{1,2})(?![\p{L}\d_])/iu;
-const SENTENCE_ABBR_MASK_RE = /(?<![\p{L}\d_])(d|kl|su|s|nr|kr|ca|evt|pga|fx|tlf|bl\.a|f\.eks)\.(?=\s|$)/giu;
+const SENTENCE_ABBR_MASK_RE = /(?<![\p{L}\d_])(d|kl|su|s|nr|kr|ca|evt|pga|fx|tlf|ml|maks|max|bl\.a|f\.eks)\.(?=\s|$)/giu;
 const ORDINAL_MONTH_MASK_RE = /(?<![\p{L}\d_])(\d{1,2})\.(?=\s+(?:jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec|klasse|årgang))/giu;
 const CLAUSE_SPLIT_RE = /\s+(?=men\s+(?:ingen\s+idræt|ingen\s+svømning|aflyst|lukket)(?![\p{L}\d_])|tider\s+for\s+afhentning\w*)/iu;
 const FOLLOW_UP_LEAD_RE = /^(?:indbetales|betales|sidste\s+frist(?:\s+er)?|frist(?:\s+er)?|deadline(?:\s+er)?|afleveres|bookes)(?![\p{L}\d_])/iu;

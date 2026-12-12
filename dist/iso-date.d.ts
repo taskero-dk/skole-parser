@@ -17,9 +17,9 @@ export interface MonthlyOrdinalOptions {
     rollForwardToday?: string;
     recurringRefToday?: string;
 }
-/** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "sidste fredag i januar"). */
+/** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "hver måneds fjerde fredag", "sidste fredag i januar"). */
 export declare function resolveMonthlyOrdinalWeekday(text: string, todayIso: string, options?: MonthlyOrdinalOptions): string | null;
-/** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden") to their next occurrence on or after `todayIso`. */
+/** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden" / "hver måneds ...") to their next occurrence on or after `todayIso`. */
 export declare function resolveRecurringMonthlyWeekday(text: string, todayIso: string): string | null;
 /** Returns the normalized monthly ordinal weekday phrase if present (e.g. "sidste fredag i hver måned"). */
 export declare function extractMonthlyOrdinalPhrase(text: string): string | null;

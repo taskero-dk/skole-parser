@@ -6,11 +6,11 @@ Thank you for helping make Danish school and parent-message parsing sharper and 
 
 ## Repository Layout & Test Corpus
 
-- `src/` — Zero-dependency, pure TypeScript modules (`< 400` lines per file):
+- `src/` - Zero-dependency, pure TypeScript modules (`< 400` lines per file):
   - `src/core.ts` (`skole-parser/core`): general-purpose Danish school-text parsing, OCR cleanup (`ocr-clean.ts`), date grounding, LLM prompt contracts, normalization, deduplication, and `.ics` export.
   - `src/aula.ts` (`skole-parser/aula`): optional family-app and Aula companions (`shouldFlipToTomorrow`, `deriveTimetableGearFallbacks`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream`, `resolveActionCompletionKind`).
-- `test/` — 37 Vitest suites covering Danish dates, pre/post layers, heuristic extraction, noise filters, timetable rules, completion classification, prompt contracts, OCR/runtime portability, and public benchmark regression floors.
-- `bench/` — A 60-case anonymized multi-platform synthetic evaluation corpus (`corpus-ugeplaner.ts` and `corpus-messages-ocr.ts`) executed by `run-bench.ts`.
+- `test/` - 41 Vitest suites covering Danish dates, pre/post layers, heuristic extraction, noise filters, timetable rules, completion classification, prompt contracts, OCR/runtime portability, and public benchmark regression floors.
+- `bench/` - A 100-case anonymized multi-platform synthetic evaluation corpus (`corpus-ugeplaner.ts`, `corpus-extended-ugeplaner.ts`, `corpus-messages-ocr.ts`, and `corpus-extended-messages-ocr.ts`) executed by `run-bench.ts`.
 
 ## Local Verification
 
@@ -41,6 +41,6 @@ Before opening a pull request, verify:
 
 **Never commit real personal data** in code, tests, benchmarks, examples, or issues:
 
-- Use **synthetic placeholders only** — e.g. fictional children (`Emil`, `Freja`, `Noah`), fictional schools (`Bøgeskolen`, `Nordskolen`), fictional streets (`Solsikkevej 12`, `Skovvej 12`), and dummy numbers (`12345678`, `20304050`, `1234AB`).
+- Use **synthetic placeholders only** - e.g. fictional children (`Emil`, `Freja`, `Noah`), fictional schools (`Bøgeskolen`, `Nordskolen`), fictional streets (`Solsikkevej 12`, `Skovvej 12`), and dummy numbers (`12345678`, `20304050`, `1234AB`).
 - Never submit real Aula exports, real school weekly letters, photos of real birthday slips or flyers, real parent phone numbers, or real MobilePay box IDs.
 - Pull requests or issues containing real personal data will be closed and purged to protect children's and families' privacy.

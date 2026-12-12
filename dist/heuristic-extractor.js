@@ -1,11 +1,13 @@
-import { diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
+import { addDaysIso, diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
+import { resolveDocAnchorContext } from "./date-grounding.js";
 import { dedupeActions } from "./dedupe.js";
 import { coalesceParagraphs, extractNonDeadlineEventDates, INVITATION_FLYER_CUE_RE, isSingleCohesiveInvitationFlyer, } from "./flyer-helpers.js";
 import { filterSubjectHintEchoItems } from "./flyer-poster-title.js";
 import { stripBarePhotoHeaderLines } from "./governance-and-ocr-guards.js";
-import { advanceSegmentDateState, filterRecapTitleEchoes, isCohesiveBirthdayDocument, mergeBlockContinuations, mondayOfDateIso, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
+import { advanceSegmentDateState, filterRecapTitleEchoes, isCohesiveBirthdayDocument, mergeBlockContinuations, pickNonDeadlineSegmentDate, stripAulaCommentHeaders, withTruncatedDeadlineHint, } from "./heuristic-segment-flow.js";
 import { hasNonFundActionCue, isActionableCalendarEntry, isNoiseSegment, isProceedsToClassFundOnly, MENU_DOC_RE, MENU_SHOP_ONLY_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
 import { findTimeExpression, normalizeOcrText } from "./ocr-clean.js";
+import { normalizeSalutationKerning } from "./ocr-danish-repair.js";
 import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
 import { calendarEntryToAction, classifyItemType, normalizeLlmOutput, } from "./post-layer.js";
 import { prepareTextChunks } from "./pre-layer.js";
@@ -13,6 +15,7 @@ import { buildTitleFromSegment, extractRsvpPaySnippet, extractTimePlace, formatT
 import { hasConcreteActionAnchor, isStandingPolicyRule, } from "./standing-rule-guard.js";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
+const REL_TOMORROW_RE = wordWrap("i\\s+morgen");
 const STALE_CANCEL_RE = wordWrap("aflysning|aflyst|lukket");
 const UGE_WEEK_RE = ubRegExp(String.raw `${UB_START}uge\s*\d+`, "i");
 const MEDBRING_WORD_RE = wordWrap("medbring\\w*");
@@ -28,16 +31,8 @@ export function extractHeuristicActions(rawText, options) {
     const isPhoto = source === "photo";
     const effectiveRawText = isPhoto || options.normalizeOcr === true
         ? normalizeOcrText(rawText)
-        : rawText;
-    const anchorToday = options.publishedDateIso ?? options.today;
-    const isStalePublishedDoc = Boolean(!isPhoto &&
-        options.publishedDateIso &&
-        options.publishedDateIso < options.today);
-    const isPastWeekScoped = Boolean(!isPhoto && options.weekStartIso && options.weekStartIso < options.today);
-    const anchorWeekStart = options.weekStartIso ??
-        (isStalePublishedDoc && options.publishedDateIso
-            ? mondayOfDateIso(options.publishedDateIso)
-            : undefined);
+        : normalizeSalutationKerning(rawText);
+    const { anchorToday, isStalePublishedDoc, anchorWeekStart, rollForwardToday, } = resolveDocAnchorContext(options);
     const prep = prepareTextChunks(effectiveRawText, {
         today: options.today,
         child: options.child,
@@ -52,10 +47,14 @@ export function extractHeuristicActions(rawText, options) {
     const bodyToScan = isPhoto
         ? effectiveRawText
         : prep.chunks.map((c) => c.text).join("\n\n");
-    const rollForwardToday = isStalePublishedDoc || isPastWeekScoped ? undefined : options.today;
     const rawItems = [];
     const bodyExplicitDates = extractExplicitDates(bodyToScan, anchorToday);
     const hasRelativeTodayInBody = REL_TODAY_RE.test(bodyToScan);
+    const staleRelTomorrowIso = isStalePublishedDoc &&
+        options.publishedDateIso &&
+        REL_TOMORROW_RE.test(bodyToScan)
+        ? addDaysIso(options.publishedDateIso, 1)
+        : null;
     const hasStaleCancelOnlyBody = isStalePublishedDoc &&
         options.publishedDateIso &&
         bodyExplicitDates.length === 0 &&
@@ -68,7 +67,11 @@ export function extractHeuristicActions(rawText, options) {
             : isStalePublishedDoc &&
                 (hasRelativeTodayInBody || hasStaleCancelOnlyBody)
                 ? (options.publishedDateIso ?? null)
-                : null
+                : staleRelTomorrowIso &&
+                    bodyExplicitDates.length === 0 &&
+                    staleRelTomorrowIso <= options.today
+                    ? staleRelTomorrowIso
+                    : null
         : null;
     let inheritedDate = prep.calendarEntries.length === 1
         ? (prep.calendarEntries[0]?.date ?? null)

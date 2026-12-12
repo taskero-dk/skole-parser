@@ -131,7 +131,9 @@ export function hasSubstantiveDailyContent(
     sections: UgeplanSectionInput[];
   }>,
 ): boolean {
-  const planDocs = docs.filter((d) => d.provider !== "Huskelisten");
+  const planDocs = docs.filter(
+    (d) => d.provider !== "Huskelisten" && d.provider !== "EasyIQ Opgaver",
+  );
   if (planDocs.length === 0) return false;
   const dayKeys = new Set<string>();
   const proseWeekdays = new Set<string>();

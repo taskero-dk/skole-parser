@@ -163,6 +163,48 @@ const MONTHLY_ORDINAL_WEEKDAY_RE = ubRegExp(
   "i",
 );
 
+const MONTHLY_GENITIVE_ORDINAL_RE = ubRegExp(
+  String.raw`${UB_START}(?:(?:(hver|denne|næste|naeste)\s+)?måneds|månedens)\s+(første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag)${UB_END}`,
+  "i",
+);
+
+interface ParsedMonthlyOrdinalMatch {
+  ordinalRaw: string;
+  weekdayRaw: string;
+  rel?: string;
+  recurringThisMonth: boolean;
+  monthWord?: string;
+  yearRaw?: string;
+  phrase: string;
+}
+
+function matchMonthlyOrdinal(text: string): ParsedMonthlyOrdinalMatch | null {
+  const m = MONTHLY_ORDINAL_WEEKDAY_RE.exec(text);
+  if (m?.[1] && m[2]) {
+    return {
+      ordinalRaw: m[1],
+      weekdayRaw: m[2],
+      rel: m[3]?.toLowerCase(),
+      recurringThisMonth: Boolean(m[4]),
+      monthWord: m[5],
+      yearRaw: m[6],
+      phrase: m[0],
+    };
+  }
+  const g = MONTHLY_GENITIVE_ORDINAL_RE.exec(text);
+  if (g?.[2] && g[3]) {
+    const rel = g[1]?.toLowerCase();
+    return {
+      ordinalRaw: g[2],
+      weekdayRaw: g[3],
+      rel,
+      recurringThisMonth: !rel,
+      phrase: g[0],
+    };
+  }
+  return null;
+}
+
 function resolveNthWeekdayInMonth(
   year: number,
   month: number,
@@ -184,16 +226,15 @@ function resolveNthWeekdayInMonth(
 }
 
 function resolveMonthlyOrdinalMatch(
-  m: RegExpExecArray,
+  parsed: ParsedMonthlyOrdinalMatch,
   todayIso: string,
   options?: MonthlyOrdinalOptions,
 ): string | null {
-  const ordinal = m[1] ? ORDINAL_WORD_MAP[m[1].toLowerCase()] : undefined;
-  const dowMon0 = m[2] ? DOW_MON0_MAP[m[2].toLowerCase()] : undefined;
+  const ordinal = ORDINAL_WORD_MAP[parsed.ordinalRaw.toLowerCase()];
+  const dowMon0 = DOW_MON0_MAP[parsed.weekdayRaw.toLowerCase()];
   if (ordinal === undefined || dowMon0 === undefined) return null;
 
-  const rel = m[3]?.toLowerCase();
-  if (rel === "hver" || m[4]) {
+  if (parsed.rel === "hver" || parsed.recurringThisMonth) {
     const refIso =
       options?.recurringRefToday ?? options?.rollForwardToday ?? todayIso;
     const ref = parseIsoParts(refIso);
@@ -209,25 +250,25 @@ function resolveMonthlyOrdinalMatch(
     const nextMonth = ref.month === 12 ? 1 : ref.month + 1;
     return resolveNthWeekdayInMonth(nextYear, nextMonth, dowMon0, ordinal);
   }
-  if (rel === "denne") {
+  if (parsed.rel === "denne") {
     const today = parseIsoParts(todayIso);
     return today
       ? resolveNthWeekdayInMonth(today.year, today.month, dowMon0, ordinal)
       : null;
   }
-  if (rel === "næste" || rel === "naeste") {
+  if (parsed.rel === "næste" || parsed.rel === "naeste") {
     const today = parseIsoParts(todayIso);
     if (!today) return null;
     const nextYear = today.month === 12 ? today.year + 1 : today.year;
     const nextMonth = today.month === 12 ? 1 : today.month + 1;
     return resolveNthWeekdayInMonth(nextYear, nextMonth, dowMon0, ordinal);
   }
-  if (m[5]) {
-    const monthNum = ORD_MONTH_MAP[m[5].toLowerCase()];
+  if (parsed.monthWord) {
+    const monthNum = ORD_MONTH_MAP[parsed.monthWord.toLowerCase()];
     if (!monthNum) return null;
     let targetYear: number | undefined;
-    if (m[6]) {
-      const y = Number(m[6]);
+    if (parsed.yearRaw) {
+      const y = Number(parsed.yearRaw);
       targetYear = y < 100 ? 2000 + y : y;
     } else {
       const schoolRef = resolveSchoolYearDate(monthNum, 15, todayIso);
@@ -240,25 +281,23 @@ function resolveMonthlyOrdinalMatch(
   return null;
 }
 
-/** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "sidste fredag i januar"). */
+/** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "hver måneds fjerde fredag", "sidste fredag i januar"). */
 export function resolveMonthlyOrdinalWeekday(
   text: string,
   todayIso: string,
   options?: MonthlyOrdinalOptions,
 ): string | null {
-  const m = MONTHLY_ORDINAL_WEEKDAY_RE.exec(text);
+  const m = matchMonthlyOrdinal(text);
   return m ? resolveMonthlyOrdinalMatch(m, todayIso, options) : null;
 }
 
-/** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden") to their next occurrence on or after `todayIso`. */
+/** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden" / "hver måneds ...") to their next occurrence on or after `todayIso`. */
 export function resolveRecurringMonthlyWeekday(
   text: string,
   todayIso: string,
 ): string | null {
-  const m = MONTHLY_ORDINAL_WEEKDAY_RE.exec(text);
-  if (!m) return null;
-  const rel = m[3]?.toLowerCase();
-  if (rel !== "hver" && !m[4]) return null;
+  const m = matchMonthlyOrdinal(text);
+  if (!m || (m.rel !== "hver" && !m.recurringThisMonth)) return null;
   return resolveMonthlyOrdinalMatch(m, todayIso, {
     recurringRefToday: todayIso,
   });
@@ -266,9 +305,9 @@ export function resolveRecurringMonthlyWeekday(
 
 /** Returns the normalized monthly ordinal weekday phrase if present (e.g. "sidste fredag i hver måned"). */
 export function extractMonthlyOrdinalPhrase(text: string): string | null {
-  const m = MONTHLY_ORDINAL_WEEKDAY_RE.exec(text);
-  if (!m?.[0]) return null;
-  return m[0]
+  const m = matchMonthlyOrdinal(text);
+  if (!m) return null;
+  return m.phrase
     .replace(/^den\s+/i, "")
     .replace(/\s+/g, " ")
     .trim()

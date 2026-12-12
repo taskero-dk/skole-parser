@@ -4,6 +4,8 @@ import {
   extractHeuristicActions,
   extractUgeplanTimetableLessons,
 } from "../src/index.ts";
+import { EXTENDED_MESSAGES_OCR_CORPUS } from "./corpus-extended-messages-ocr.ts";
+import { EXTENDED_UGEPLAN_CORPUS } from "./corpus-extended-ugeplaner.ts";
 import { MESSAGES_OCR_CORPUS } from "./corpus-messages-ocr.ts";
 import { UGEPLAN_CORPUS } from "./corpus-ugeplaner.ts";
 import type {
@@ -116,6 +118,7 @@ function runCase(c: BenchmarkCase): ExtractedAction[] {
     ...(c.weekStartIso ? { weekStartIso: c.weekStartIso } : {}),
     ...(c.publishedDateIso ? { publishedDateIso: c.publishedDateIso } : {}),
     ...(c.subjectHint ? { subjectHint: c.subjectHint } : {}),
+    ...(c.normalizeOcr ? { normalizeOcr: c.normalizeOcr } : {}),
   });
   if (!c.includeTimetableGear) return actions;
   const lessons = extractUgeplanTimetableLessons(c.input, c.today, c.child);
@@ -156,7 +159,12 @@ function finalizeRates(c: RawCounts): Omit<CategoryMetrics, "category"> {
 }
 
 export function evaluatePublicCorpus(): BenchmarkReport {
-  const corpus: BenchmarkCase[] = [...UGEPLAN_CORPUS, ...MESSAGES_OCR_CORPUS];
+  const corpus: BenchmarkCase[] = [
+    ...UGEPLAN_CORPUS,
+    ...EXTENDED_UGEPLAN_CORPUS,
+    ...MESSAGES_OCR_CORPUS,
+    ...EXTENDED_MESSAGES_OCR_CORPUS,
+  ];
   const buckets: Record<BenchmarkCategory, RawCounts> = {
     ugeplan: emptyCounts(),
     aula_message: emptyCounts(),
@@ -235,8 +243,8 @@ export function formatBenchmarkMarkdown(report: BenchmarkReport): string {
   const sep =
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |";
   const row = (label: string, m: Omit<CategoryMetrics, "category">): string => {
-    const crit = m.criticalExpected === 0 ? "—" : pct(m.criticalDeadlineRecall);
-    const noise = m.noiseCases === 0 ? "—" : pct(m.noiseRejection);
+    const crit = m.criticalExpected === 0 ? "-" : pct(m.criticalDeadlineRecall);
+    const noise = m.noiseCases === 0 ? "-" : pct(m.noiseRejection);
     return `| ${label} | ${m.totalCases} | ${m.expectedActions} | ${m.predictedActions} | ${m.truePositives} | ${m.falsePositives} | ${m.falseNegatives} | ${pct(m.precision)} | ${pct(m.recall)} | ${pct(m.f1)} | ${crit} | ${noise} |`;
   };
   return [
