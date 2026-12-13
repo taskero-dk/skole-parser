@@ -100,6 +100,17 @@ Kør `npm run bench` mod det 100-cases anonymiserede syntetiske korpus i `bench/
 
 ---
 
+## Åbne CPU-modelvægte (`SkoleGateV7`, MIT)
+
+Ud over den deterministiske parser udgiver vi vægtene til vores kompakte **26 MB danske CPU-klassifikator (`SkoleGateV7`)** under **MIT-licens** i GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
+
+- **Basemodel:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
+- **Klasser & tærskler:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · anbefalede driftstærskler `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (passer direkte til `applyOnnxGateToActions` / `extractOnnxRescueCandidates` i `skole-parser/core`)
+- **Træningsdata:** 13.019 mærkede danske sætninger bygget udelukkende på offentlige danske skoledokumenter, syntetiske eksempler og syntetisk OCR-støj med automatisk anti-ekko- og PII-kontrol (aldrig på brugeres live Aula-data)
+- **Fil & SHA-256:** `skole-gate-v7-fp16.onnx` (`27.777.267` bytes, ~15-25 ms pr. linje på CPU via ONNX Runtime) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239` (sammen med `vocab.txt` og `model_meta.json`)
+
+---
+
 ## Installation (`Node >= 18`), Nul-netværk & Licens
 
 Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18`, React Native / Hermes og browsere (ingen runtime-afhængigheder):

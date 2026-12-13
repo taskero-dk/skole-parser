@@ -182,6 +182,17 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 ---
 
+## Open CPU Model Weights (`SkoleGateV7`, MIT)
+
+Alongside the deterministic parser, we publish the pre-trained weights for our compact **26 MB Danish CPU sentence classifier (`SkoleGateV7`)** under the **MIT License** on GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
+
+- **Base Model:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
+- **Labels & Thresholds:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · recommended thresholds `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (integrates directly with `applyOnnxGateToActions` and `extractOnnxRescueCandidates` in `skole-parser/core`)
+- **Training Provenance:** 13,019 labeled Danish lines built strictly from public Danish school documents, synthetic examples, and synthetic OCR noise with automated anti-echo and PII verification (never trained on users' live Aula data)
+- **Artifacts & SHA-256:** `skole-gate-v7-fp16.onnx` (`27,777,267` bytes, ~15-25 ms/line on CPU via ONNX Runtime) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239`, bundled with `vocab.txt` and `model_meta.json`
+
+---
+
 ## Verifiable Zero-Network & Zero-Dependency Guarantee
 
 - `package.json` has zero runtime dependencies (omits any `dependencies` field).
