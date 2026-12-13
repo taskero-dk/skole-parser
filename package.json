@@ -1,7 +1,19 @@
 {
   "name": "skole-parser",
   "version": "0.3.3",
-  "description": "Deterministic 3-layer Danish school & parent message parser (Aula, weekly plans, OCR slips) - zero dependencies, 100% local",
+  "description": "Zero-dependency, offline-first Danish school & Aula message parser (weekly plans, OCR slips, calendars) under MIT",
+  "keywords": [
+    "danish",
+    "aula",
+    "skole",
+    "ugeplan",
+    "parser",
+    "ocr",
+    "ics",
+    "offline",
+    "local-first",
+    "zero-dependency"
+  ],
   "license": "MIT",
   "private": false,
   "type": "module",

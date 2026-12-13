@@ -2,9 +2,9 @@
 
 [Dansk dokumentation (README.da.md)](README.da.md)
 
-**Zero-dependency, offline-first Danish school & parent-message parser under the MIT license.**
+**Zero-dependency, offline-first Danish school & Aula message parser under the MIT license.**
 
-`skole-parser` powers [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*), turning Danish school weekly plans (*ugeplaner*), Aula threads, parent messages, and OCR-scanned flyers (*skole sedler*) into structured calendar and task actions with **0 network calls** and **0 runtime dependencies**.
+`skole-parser` is the shared zero-cloud Danish school parsing engine powering the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (*"Skoletaske + Ro"*, GNU AGPLv3) as well as self-hosted local smart-home dashboards, family calendars, and automation tools. It turns Danish school weekly plans (*ugeplaner*), Aula threads, parent messages, and OCR-scanned flyers (*skole sedler*) into structured calendar and task actions with **0 network calls** and **0 runtime dependencies**.
 
 ---
 
@@ -194,10 +194,10 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 ---
 
-## License, Governance & Roadmap (`MIT` vs `AGPLv3`)
+## License, Governance & Engine-First Ecosystem (`MIT` + `AGPLv3`)
 
-- **`skole-parser` (MIT, 0 CLA):** Independent open-source library under the [MIT License](LICENSE), versioned independently in [CHANGELOG.md](CHANGELOG.md) with no Contributor License Agreement required. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
-- **Taskero Ecosystem (Open-Core, AGPLv3):** [github.com/taskero-dk/taskero](https://github.com/taskero-dk/taskero) is licensed under **GNU AGPLv3** (`AGPL-3.0-or-later`); commercial distribution via [taskero.dk](https://taskero.dk) and app stores funds ongoing parser and mobile maintenance.
+- **`skole-parser` (MIT, 0 CLA):** Independent zero-cloud Danish parsing engine under the [MIT License](LICENSE), versioned independently in [CHANGELOG.md](CHANGELOG.md) with no Contributor License Agreement required. Designed for reuse across mobile apps, self-hosted local dashboards, family calendars, and automation pipelines. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **Taskero Mobile App (100 % Free, AGPLv3):** [github.com/taskero-dk/taskero](https://github.com/taskero-dk/taskero) is a 100 % free, ad-free, no-account-required mobile app under **GNU AGPLv3** (`AGPL-3.0-or-later`), distributed for free via [taskero.dk](https://taskero.dk), Apple App Store, and Google Play so parents never need to send children's school data to cloud AI.
 - **Roadmap:** Publish directly to the public npm registry with provenance attestation, expand the `bench/` synthetic corpus across additional Danish school platforms and degraded OCR patterns, and continue refining `prompts.ts` + post-layer normalization for compact on-device models.
 
 *Taskero and `skole-parser` are independent parent tools and are not affiliated with KOMBIT A/S, Aula, or MitID.*

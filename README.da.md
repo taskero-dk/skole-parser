@@ -4,7 +4,7 @@
 
 **Deterministisk, afhængighedsfri dansk skole- og forældretekst-parser under MIT-licens.**
 
-`skole-parser` er motoren bag [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*). Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
+`skole-parser` er den fælles, 100 % lokale danske skoleparser bag den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*, GNU AGPLv3) samt selvhostede smart-home-dashboards, familiekalendere og lokale automatiseringer. Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
 
 ---
 
@@ -115,6 +115,6 @@ npm install github:taskero-dk/skole-parser#v0.3.3
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.
-- **Licens & governance:** `skole-parser` er selvstændig **MIT** uden CLA (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)). Mobilappen [Taskero](https://github.com/taskero-dk/taskero) er **AGPLv3**, og kommerciel distribution via [taskero.dk](https://taskero.dk) finansierer vedligeholdelsen.
+- **Licens & governance:** `skole-parser` er en selvstændig **MIT**-motor uden CLA (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)), bygget til genbrug i mobilapps, lokale dashboards og automatiseringer. Mobilappen [Taskero](https://github.com/taskero-dk/taskero) er **100 % gratis, reklamefri og open source (AGPLv3)** uden krav om konto via [taskero.dk](https://taskero.dk), Apple App Store og Google Play.
 
 *Taskero og `skole-parser` er uafhængige værktøjer og er ikke tilknyttet KOMBIT A/S, Aula eller MitID.*
