@@ -4,7 +4,7 @@
 
 **Deterministisk, afhængighedsfri dansk skole- og forældretekst-parser under MIT-licens.**
 
-`skole-parser` er den fælles, 100 % lokale danske skoleparser bag den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*, GNU AGPLv3) samt selvhostede smart-home-dashboards, familiekalendere og lokale automatiseringer. Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
+`skole-parser` er den fælles, 100 % lokale danske skoleparser bag den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*, GNU AGPLv3) samt selvhostede smart-home-motorer (`aula-local-engine` / `aula-smart-ha`), familiekalendere og lokale automatiseringer. Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
 
 ---
 
@@ -107,7 +107,7 @@ Ud over den deterministiske parser udgiver vi vægtene til vores kompakte **26 M
 - **Basemodel:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
 - **Klasser & tærskler:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · anbefalede driftstærskler `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (passer direkte til `applyOnnxGateToActions` / `extractOnnxRescueCandidates` i `skole-parser/core`)
 - **Træningsdata:** 13.019 mærkede danske sætninger bygget udelukkende på offentlige danske skoledokumenter, syntetiske eksempler og syntetisk OCR-støj med automatisk anti-ekko- og PII-kontrol (aldrig på brugeres live Aula-data)
-- **Fil & SHA-256:** `skole-gate-v7-fp16.onnx` (`27.777.267` bytes, ~15-25 ms pr. linje på CPU via ONNX Runtime) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239` (sammen med `vocab.txt` og `model_meta.json`)
+- **Fil & SHA-256:** `skole-gate-v7-fp16.onnx` (`27.777.267` bytes, ~15-25 ms pr. linje på CPU via ONNX Runtime på Android/desktop eller Core ML på iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239` (sammen med `vocab.txt` og `model_meta.json`)
 
 ---
 
@@ -126,6 +126,6 @@ npm install github:taskero-dk/skole-parser#v0.3.3
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.
-- **Licens & governance:** `skole-parser` er en selvstændig **MIT**-motor uden CLA (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)), bygget til genbrug i mobilapps, lokale dashboards og automatiseringer. Mobilappen [Taskero](https://github.com/taskero-dk/taskero) er **100 % gratis, reklamefri og open source (AGPLv3)** uden krav om konto via [taskero.dk](https://taskero.dk), Apple App Store og Google Play.
+- **Licens & governance:** `skole-parser` og CPU-vægtene (`SkoleGateV7`) udgives under **MIT-licens** uden CLA (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)), bygget til genbrug i mobilapps, lokale smart-home-motorer (`aula-local-engine` / `aula-smart-ha`) og automatiseringer. Mobilappen [Taskero](https://github.com/taskero-dk/taskero) er **100 % gratis, reklamefri og open source (AGPLv3)** med Aula, Holdsport, `+Husk` og lokal OCR - hentes direkte uden konto via [Apple App Store](https://apps.apple.com/dk/app/taskero/id6840177449), 1-kliks Android APK på [taskero.dk/beta/apk](https://taskero.dk/beta/apk) og Google Play.
 
 *Taskero og `skole-parser` er uafhængige værktøjer og er ikke tilknyttet KOMBIT A/S, Aula eller MitID.*

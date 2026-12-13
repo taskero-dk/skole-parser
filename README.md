@@ -4,7 +4,7 @@
 
 **Zero-dependency, offline-first Danish school & Aula message parser under the MIT license.**
 
-`skole-parser` is the shared zero-cloud Danish school parsing engine powering the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (*"Skoletaske + Ro"*, GNU AGPLv3) as well as self-hosted local smart-home dashboards, family calendars, and automation tools. It turns Danish school weekly plans (*ugeplaner*), Aula threads, parent messages, and OCR-scanned flyers (*skole sedler*) into structured calendar and task actions with **0 network calls** and **0 runtime dependencies**.
+`skole-parser` is the shared zero-cloud Danish school parsing engine powering the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (*"Skoletaske + Ro"*, GNU AGPLv3) as well as self-hosted local smart-home engines (`aula-local-engine` / `aula-smart-ha`), family calendars, and automation tools. It turns Danish school weekly plans (*ugeplaner*), Aula threads, parent messages, and OCR-scanned flyers (*skole sedler*) into structured calendar and task actions with **0 network calls** and **0 runtime dependencies**.
 
 ---
 
@@ -147,7 +147,7 @@ For **safety-critical flows** - payments, field-trip permissions, and hard RSVP 
 
 TypeScript symbols, types, test descriptions, and public documentation are written in **English** for international auditability, while [`src/prompts.ts`](src/prompts.ts) and parsing rules are written in **Danish**:
 
-- Small **2B–4B on-device models** achieve substantially higher extraction fidelity and date accuracy (`DD/MM` vs US `MM/DD`) when system instructions and examples match the Danish source prose directly.
+- Small **2B-4B on-device models** achieve substantially higher extraction fidelity and date accuracy (`DD/MM` vs US `MM/DD`) when system instructions and examples match the Danish source prose directly.
 - Prompt structure and output normalization contracts are continuously regression-tested in `test/week-prompt-menu.test.ts` and `test/post-layer-and-ics.test.ts`.
 
 ---
@@ -189,7 +189,7 @@ Alongside the deterministic parser, we publish the pre-trained weights for our c
 - **Base Model:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
 - **Labels & Thresholds:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · recommended thresholds `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (integrates directly with `applyOnnxGateToActions` and `extractOnnxRescueCandidates` in `skole-parser/core`)
 - **Training Provenance:** 13,019 labeled Danish lines built strictly from public Danish school documents, synthetic examples, and synthetic OCR noise with automated anti-echo and PII verification (never trained on users' live Aula data)
-- **Artifacts & SHA-256:** `skole-gate-v7-fp16.onnx` (`27,777,267` bytes, ~15-25 ms/line on CPU via ONNX Runtime) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239`, bundled with `vocab.txt` and `model_meta.json`
+- **Artifacts & SHA-256:** `skole-gate-v7-fp16.onnx` (`27,777,267` bytes, ~15-25 ms/line on CPU via ONNX Runtime on Android/desktop or Core ML on iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239`, bundled with `vocab.txt` and `model_meta.json`
 
 ---
 
@@ -207,8 +207,8 @@ Alongside the deterministic parser, we publish the pre-trained weights for our c
 
 ## License, Governance & Engine-First Ecosystem (`MIT` + `AGPLv3`)
 
-- **`skole-parser` (MIT, 0 CLA):** Independent zero-cloud Danish parsing engine under the [MIT License](LICENSE), versioned independently in [CHANGELOG.md](CHANGELOG.md) with no Contributor License Agreement required. Designed for reuse across mobile apps, self-hosted local dashboards, family calendars, and automation pipelines. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
-- **Taskero Mobile App (100 % Free, AGPLv3):** [github.com/taskero-dk/taskero](https://github.com/taskero-dk/taskero) is a 100 % free, ad-free, no-account-required mobile app under **GNU AGPLv3** (`AGPL-3.0-or-later`), distributed for free via [taskero.dk](https://taskero.dk), Apple App Store, and Google Play so parents never need to send children's school data to cloud AI.
+- **`skole-parser` & `SkoleGateV7` (MIT, 0 CLA):** Independent zero-cloud Danish parsing engine and 26 MB CPU model weights under the [MIT License](LICENSE), versioned independently in [CHANGELOG.md](CHANGELOG.md) with no Contributor License Agreement required. Built for reuse across mobile apps, self-hosted local smart-home engines (`aula-local-engine` / `aula-smart-ha`), family calendars, and automation pipelines. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **Taskero Mobile App (100 % Free, AGPLv3):** [github.com/taskero-dk/taskero](https://github.com/taskero-dk/taskero) is a 100 % free, ad-free, account-free mobile app under **GNU AGPLv3** (`AGPL-3.0-or-later`) with Aula, 5 weekly-plan providers, Holdsport, custom recurring reminders (`+Husk`), and offline OCR. Download free with zero login via [Apple App Store](https://apps.apple.com/dk/app/taskero/id6840177449), 1-click Android APK at [taskero.dk/beta/apk](https://taskero.dk/beta/apk), and Google Play.
 - **Roadmap:** Publish directly to the public npm registry with provenance attestation, expand the `bench/` synthetic corpus across additional Danish school platforms and degraded OCR patterns, and continue refining `prompts.ts` + post-layer normalization for compact on-device models.
 
 *Taskero and `skole-parser` are independent parent tools and are not affiliated with KOMBIT A/S, Aula, or MitID.*
