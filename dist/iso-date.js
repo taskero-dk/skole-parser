@@ -1,4 +1,4 @@
-import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.js";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
 const MS_PER_DAY = 86_400_000;
 const NULL_TOKENS = new Set([
     "",
@@ -87,7 +87,7 @@ const ORDINAL_WORD_MAP = {
     "4.": 4,
     sidste: "last",
 };
-const DOW_MON0_MAP = {
+export const DOW_MON0_MAP = {
     mandag: 0,
     tirsdag: 1,
     onsdag: 2,
@@ -98,7 +98,7 @@ const DOW_MON0_MAP = {
     søndag: 6,
     sondag: 6,
 };
-const ORD_MONTH_MAP = {
+export const ORD_MONTH_MAP = {
     jan: 1,
     januar: 1,
     feb: 2,
@@ -241,4 +241,22 @@ export function extractMonthlyOrdinalPhrase(text) {
         .replace(/\s+/g, " ")
         .trim()
         .toLowerCase();
+}
+const ISO_TOMORROW_WORD_RE = wordWrap("i\\s+morgen");
+/** Honors "i morgen" (including Sunday rollover on "i morgen mandag") when tomorrow matches the mentioned weekday. */
+export function resolveTomorrowWithOptionalWeekday(lowerText, todayIso, weekdayToken, targetMonDow) {
+    if (!ISO_TOMORROW_WORD_RE.test(lowerText))
+        return null;
+    const tomorrowIso = addDaysIso(todayIso, 1);
+    if (!weekdayToken)
+        return tomorrowIso;
+    if (targetMonDow === undefined)
+        return null;
+    const parts = parseIsoParts(tomorrowIso);
+    if (!parts)
+        return null;
+    const tomorrowMonDow = (new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay() +
+        6) %
+        7;
+    return tomorrowMonDow === targetMonDow ? tomorrowIso : null;
 }

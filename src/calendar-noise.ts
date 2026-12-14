@@ -59,6 +59,8 @@ const ACTIONABLE_CALENDAR_RE = wordWrap([
   "\\p{L}*museet",
   "naturcent\\w*",
   "naturskol\\w*",
+  "\\p{L}*gudstjeneste\\w*",
+  "(?:i|til)\\s+\\p{L}*kirke(?:n)?",
   "julekoncert\\w*",
   "lucia(?:\\s*optog\\w*)?",
   "slå(?:et|s)\\s+sammen",

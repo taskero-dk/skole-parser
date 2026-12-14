@@ -32,7 +32,7 @@ export const PE_UGEPLAN_PRESENCE_RE = wordWrap(
   "idræt\\w*|gymnastik\\w*|idrætstøj|gymnastiktøj|idr",
 );
 export const EXCURSION_CUE_RE = wordWrap(
-  "tur(?:\\s+(?:til|i|ud))?|på\\s+tur|udflugt\\w*|heldagsudflugt\\w*|ekskursion\\w*|lejrskole\\w*|fagdag\\s+ud\\s+af\\s+huset|ud\\s+af\\s+huset|(?:vi\\s+)?tager\\s+(?:bussen|toget)|(?:tager|kører\\s+med)\\s+(?:bus|tog)|besøg(?:er)?(?:\\s+(?:i|på))?\\s+[^\\n.!?]{0,25}(?:\\p{L}*museum|\\p{L}*museet|naturcent\\w*|naturskol\\w*)|cykle\\w*\\s+rundt|heldagstur",
+  "tur(?:\\s+(?:til|i|ud))?|på\\s+tur|udflugt\\w*|heldagsudflugt\\w*|ekskursion\\w*|lejrskole\\w*|fagdag\\s+ud\\s+af\\s+huset|ud\\s+af\\s+huset|(?:vi\\s+)?tager\\s+(?:bussen|toget)|(?:tager|kører\\s+med)\\s+(?:bus|tog)|besøg(?:er)?(?:\\s+(?:i|på))?\\s+[^\\n.!?]{0,25}(?:\\p{L}*museum|\\p{L}*museet|naturcent\\w*|naturskol\\w*)|\\p{L}*gudstjeneste\\w*|(?:skal|går|tager)\\s+(?:sammen\\s+)?(?:i|til)\\s+\\p{L}*kirke(?:n)?|cykle\\w*\\s+rundt|heldagstur",
 );
 const BIO_EXPLICIT_EXCURSION_RE = wordWrap(
   "biograf\\w*|bio-?tur\\w*|julefilm|bio\\s*parken|byens\\s+bio|(?:i|til|på)\\s+bio",
@@ -166,16 +166,16 @@ export interface TimetableFallbackOptions {
 }
 
 const STUDENT_SCHOOLWORK_OR_BAG_RE = wordWrap(
-  "månedsopgave\\w*|aflever(?:ing|es)?\\s+(?:af\\s+)?(?:måneds)?opgave\\w*|matematik(?:opgave|aflevering)?\\w*|dansk(?:opgave|stil)\\w*|engelsk(?:opgave)?\\w*|stil|projekt(?:opgave)?\\w*|medbr(?:inge?|agt)|konserves\\s*glas|vinkelmåler|tegnetrekant|passer|lineal|chromebook|oplader|genbrugsmaterialer|mælkekarton\\w*|toiletrull\\w*|biblioteksbøger\\w*|idrætstøj|svømmetøj|badetøj|skiftetøj|gummistøvler",
+  "månedsopgave\\w*|aflever(?:e|ing|es)?\\s+(?:af\\s+)?(?:måneds)?opgave\\w*|matematik(?:opgave|aflevering)?\\w*|dansk(?:opgave|stil)\\w*|engelsk(?:opgave)?\\w*|stil|projekt(?:opgave)?\\w*|medbr(?:inge?|agt)|konserves\\s*glas|vinkelmåler|tegnetrekant|passer|lineal|chromebook|oplader|genbrugsmaterialer|mælkekarton\\w*|toiletrull\\w*|biblioteksbøger\\w*|idrætstøj|svømmetøj|badetøj|skiftetøj|gummistøvler",
 );
 const PARENT_ADMIN_CUE_RE = wordWrap(
-  "tilmeld\\w*|bestil\\w*|book\\w*|skole-?hjem|samtale\\w*|ferie-?registrering|su(?=\\.|$|\\s)|indskrivning|forældre(?:møde|fest|hygge)?|klassekasse|mobilepay",
+  "tilmeld\\w*|skriv(?:e|er)?\\s+(?:sig|jer|dig)\\s+på|mangler\\s+(?:kun\\s+|stadig\\s+|endnu\\s+)?(?:at\\s+blive\\s+udfyldt|at\\s+få\\s+udfyldt)|bestil\\w*|book\\w*|skole-?hjem|samtale\\w*|ferie-?registrering|su(?=\\.|$|\\s)|indskrivning|forældre(?:møde|fest|hygge)?|klassekasse|mobilepay",
 );
 const PHYSICAL_PACKING_RE = wordWrap(
   "medbr(?:inge?|agt)\\w*|pak\\w*|skiftetøj|idrætstøj|gymnastiktøj|gymnastiksko|indesko|hjemmesko|sutsko|(?:gummi|vinter|regn)?støvler|svømmetøj|badetøj|håndklæde|udetøj|regntøj|termotøj|flyverdragt|hue[rn]?|vanter|handsker|solcreme|solhat|kasket|biblioteksbøger\\w*|(?:matematik|dansk|engelsk|tysk|fransk|musik|historie|natur|fag|læse)bog(?:en)?|[a-zæøå]{3,}bøger(?:ne)?|konserves\\s*glas|glas|vinkelmåler|tegnetrekant|passer|lineal|lommeregner|ordbog|sangbog(?:en)?|mappe[rn]?|kontaktbog(?:en)?|underskrift\\w*|seddel|sedlen|chromebook|oplader|genbrugsmaterialer|mælkekarton\\w*|toiletrull\\w*|æggebakk\\w*|guf|frugt|madpakke|drikkedunk|kage[rn]?|boller|cykelhjelm|cykel|cyklen|løbehjul|kostume|udklædning\\w*|nissehue[rn]?|legetøj(?:et|sdag\\w*)?|bamse(?:[rn]?|dag\\w*)|cykeldag\\w*|løbehjulsdag\\w*|udklædningsdag\\w*|pyjamasdag\\w*|nattøjsdag\\w*|lommepenge|penge|penalhus|skoletaske|ekstra\\s+stol",
 );
 const HOMEWORK_LEKTIER_RE = wordWrap(
-  "lektie[rn]?|læsebogen|arbejdsbog|staveord|kopiark|læsetræning|månedsopgave\\w*|matematikopgave\\w*|danskopgave\\w*|danskstil\\w*|engelskopgave\\w*|aflever(?:ing|es)?\\s+(?:af\\s+)?(?:måneds)?opgave\\w*|aflevering\\s+af\\s+boganmeldelse|boganmeldelse|fremlæggelse",
+  "lektie[rn]?|læsebogen|arbejdsbog|staveord|kopiark|læsetræning|månedsopgave\\w*|matematikopgave\\w*|danskopgave\\w*|danskstil\\w*|engelskopgave\\w*|aflever(?:e|ing|es)?\\s+(?:af\\s+)?(?:måneds)?opgave\\w*|aflevering\\s+af\\s+boganmeldelse|boganmeldelse|fremlæggelse",
 );
 const GO_SELF_RE = wordWrap("gå-?selv");
 const INGEN_IDRAET_RE = wordWrap("ingen\\s+idræt");

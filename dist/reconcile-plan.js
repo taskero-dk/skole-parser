@@ -3,7 +3,7 @@ import { dedupeActions } from "./dedupe.js";
 import { LEAD_DAYS_BY_TYPE } from "./post-layer.js";
 import { hashContent } from "./pre-layer.js";
 import { actionMatchesChild, getIsoWeekForDate, isCancelledTimetableLesson, isDayOffText, isExcursionText, isThemeWeekText, PE_STRICT_SKEMA_RE, PE_UGEPLAN_PRESENCE_RE, sortActionsByPriority, } from "./skema-rules.js";
-import { collectDocSignalsIntoSink, collectSkemaTextSignals, getMondayOfIsoWeekUtc, hasSubstantiveDailyContent, partitionUgeplanSections, shouldSkipSilentPeDate, suppressLowerPriorityUgeGear, } from "./ugeplan-signals.js";
+import { collectDocSignalsIntoSink, collectSkemaTextSignals, foldChildlessSharedDuplicates, getMondayOfIsoWeekUtc, hasSubstantiveDailyContent, partitionUgeplanSections, shouldSkipSilentPeDate, suppressLowerPriorityUgeGear, } from "./ugeplan-signals.js";
 function extractIsoDatePrefix(raw) {
     if (!raw)
         return null;
@@ -242,10 +242,10 @@ export function reconcileFamilyAulaPlan(params) {
             mergedFallbacks.push(fb);
         }
     }
-    const deduped = [
+    const deduped = foldChildlessSharedDuplicates([
         ...baseItems.filter((_, idx) => !consumedBaseIdx.has(idx)),
         ...mergedFallbacks,
-    ];
+    ]);
     return {
         actions: sortActionsByPriority(deduped, params.todayIso),
         silentPeAlerts,

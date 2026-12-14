@@ -16,6 +16,44 @@ const FOOD_CLOSURE_CUE_RE = wordWrap(
 const NON_FOOD_EVENT_CLOSURE_RE = wordWrap(
   "skole[n]?|sfo(?:'?en)?|børnehav\\w*|vuggestu\\w*|svøm\\w*|idræt|gymnastik|tur\\w*|skovtur\\w*|udflugt\\w*",
 );
+const AUTO_REPLY_EXPLICIT_RE = wordWrap([
+  "autosvar",
+  "auto-?reply",
+  "out\\s+of\\s+office",
+  "fraværsmelding\\w*",
+  "fraværende\\s+fra\\s+(?:kontoret|arbejde\\w*|skolen|mail\\w*)",
+  "(?:besvarer|læser|tjekker)\\s+(?:ikke\\s+)?(?:mails?|e-?mails?|beskeder|aula)\\s+(?:igen|i\\s+perioden|før|under\\s+min\\s+ferie|mens\\s+jeg)",
+  "(?:læser|tjekker|besvarer)\\s+ikke\\s+(?:mails?|e-?mails?|beskeder|aula)",
+  "ved\\s+(?:akutte\\s+|hastende\\s+)?(?:henvendelser|hastesager|sager)\\s+(?:bedes\\s+(?:du|i)\\s+)?(?:kontakte?|henvend\\w*|ring\\w*)\\s+(?:til\\s+)?(?:kontoret|skolen|administration\\w*|ledelsen|sekretariat\\w*)",
+]);
+const FIRST_PERSON_VACATION_RE = wordWrap([
+  "(?:jeg|undertegnede)\\s+(?:holder|er\\s+på|har|tager\\s+på)\\s+(?:jule|vinter|påske|sommer|efterårs)?ferie",
+  "(?:jeg|undertegnede)\\s+er\\s+(?:desværre\\s+)?(?:fraværende|bortrejst|sygemeldt|på\\s+barsel|på\\s+kursus)",
+  "(?:jeg\\s+)?er\\s+(?:først\\s+)?tilbage\\s+(?:på\\s+(?:kontoret|arbejde\\w*|jobbet|pinden)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|d\\.?\\s*\\d|den\\s+\\d|i\\s+uge\\s*\\d|efter\\s+(?:ferien|jul|påske|weekenden))",
+  "er\\s+på\\s+(?:jule|vinter|påske|sommer|efterårs)?ferie",
+]);
+const GROUP_RETURN_OR_CHILD_VACATION_GUARD_RE = wordWrap([
+  "(?:bussen|toget|klassen|børnene|eleverne|vi)\\s+er\\s+(?:først\\s+)?tilbage",
+  "(?:barnet|børnene|eleverne|dit\\s+barn|jeres\\s+barn)\\s+(?:holder|er\\s+på)\\s+(?:jule|vinter|påske|sommer|efterårs)?ferie",
+  "ferie-?registrering\\w*",
+  "feriepasning\\w*",
+  "mobilepay",
+  "klassekasse\\w*",
+  "samtykke\\w*",
+  "tilmelding\\w*",
+  "skole-?hjem",
+  "medbring\\w*",
+  "(?:skolen|sfo(?:'?en)?|børnehaven|vuggestuen)\\s+(?:er\\s+|holder\\s+)lukket",
+]);
+
+/** Filters out-of-office, personal vacation, and auto-reply messages so ONNX rescue never emits false `svarfrist` items. */
+export function isVacationOrAutoReplyNoise(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (AUTO_REPLY_EXPLICIT_RE.test(trimmed)) return true;
+  if (!FIRST_PERSON_VACATION_RE.test(trimmed)) return false;
+  return !GROUP_RETURN_OR_CHILD_VACATION_GUARD_RE.test(trimmed);
+}
 
 function normSnippet(raw: string): string {
   return raw.toLowerCase().replace(/\s+/g, " ").trim();

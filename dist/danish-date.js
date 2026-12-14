@@ -1,45 +1,10 @@
-import { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, } from "./iso-date.js";
+import { addDaysIso, coerceNullString, DOW_MON0_MAP, diffDaysIso, extractMonthlyOrdinalPhrase, ORD_MONTH_MAP, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, resolveTomorrowWithOptionalWeekday, } from "./iso-date.js";
 import { maskProseClockTimes } from "./ocr-place-time.js";
 import { UB_END, UB_START, ubRegExp, ubWrap, wordWrap, } from "./unicode-boundary.js";
 export { addDaysIso, coerceNullString, diffDaysIso, extractMonthlyOrdinalPhrase, parseIsoParts, resolveMonthlyOrdinalWeekday, resolveRecurringMonthlyWeekday, resolveSchoolYearDate, };
 export const AULA_POST_META_LINE_RE = /^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s+\d{1,2}[./]\d{1,2}|i\s+(?:går|dag)\s+kl\.?\s*\d{1,2}[:.]\d{2})\s*[•·\-–]\s*til\s+/i;
-const DANISH_MONTHS = {
-    jan: 1,
-    januar: 1,
-    feb: 2,
-    februar: 2,
-    mar: 3,
-    marts: 3,
-    apr: 4,
-    april: 4,
-    maj: 5,
-    jun: 6,
-    juni: 6,
-    jul: 7,
-    juli: 7,
-    aug: 8,
-    august: 8,
-    sep: 9,
-    sept: 9,
-    september: 9,
-    okt: 10,
-    oktober: 10,
-    nov: 11,
-    november: 11,
-    dec: 12,
-    december: 12,
-};
-const WEEKDAY_OFFSETS = {
-    mandag: 0,
-    tirsdag: 1,
-    onsdag: 2,
-    torsdag: 3,
-    fredag: 4,
-    lørdag: 5,
-    lordag: 5,
-    søndag: 6,
-    sondag: 6,
-};
+const DANISH_MONTHS = ORD_MONTH_MAP;
+const WEEKDAY_OFFSETS = DOW_MON0_MAP;
 const SLASH_UNIT_AFTER_RE = ubRegExp(String.raw `^(?:[.\s-]*(?:l|liter|dl|cl|ml|kg|g|tsk|spsk|stk|km\/t)${UB_END}|[.\s-]+(?:time(?:rs|r)?|t|klasse(?:r|n|trin)?)${UB_END}|(?:\.\s*|\s+|-)kl(?:\.(?!\s*\d)|${UB_END}(?!\.?\s*\d)))`, "i");
 const DOT_PREFIX_BEFORE_RE = ubRegExp(String.raw `${UB_START}(?:kapitel|kap|afsnit|opgave|opg|side|s|kl|nr|pkt|fig|figur)\.?[\s]*$`, "i");
 const STRIP_KL_CLOCK_RE = ubRegExp(String.raw `(?:${UB_START}kl\.?\s*|${UB_START}fra\s+)\d{1,2}[.:]\d{2}(?:\s*[-–]\s*\d{1,2}[.:]\d{2})?`, "gi");
@@ -49,13 +14,12 @@ const ISO_DATE_MATCH_RE = ubRegExp(String.raw `${UB_START}(\d{4}-\d{2}-\d{2})${U
 const MONTH_DATE_MATCH_RE = ubRegExp(String.raw `(?:d\.\s*)?(\d{1,2})\.?\s+(januar|jan|februar|feb|marts|mar|april|apr|maj|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|december|dec)\.?(?:\s+(\d{4}))?(?=$|[^\p{L}\d_])`, "gi");
 const DOT_DATE_MATCH_RE = ubRegExp(String.raw `(?:^|[^\d])(${UB_START}[Dd]\.\s*)?(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\.?(?=$|[^\d:])`, "g");
 const TODAY_WORD_RE = wordWrap("i\\s+dag|dagens", "");
-const TOMORROW_WORD_RE = wordWrap("i\\s+morgen", "");
 const WEEKDAY_WORD_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag");
 const NEXT_WORD_RE = wordWrap("næste");
 const PAST_WEEKDAY_IDIOM_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "i");
 const PAST_WEEKDAY_IDIOM_GLOBAL_RE = ubRegExp(String.raw `${UB_START}i\s+\p{L}+s${UB_END}`, "gi");
 const FORWARD_WEEKDAY_CUE_RE = wordWrap("(?:på|inden|senest|til|før)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)");
-const MULTI_WEEKDAY_RE = wordWrap("(?:(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
+const MULTI_WEEKDAY_RE = wordWrap("(?:i\\s+morgen(?:\\s*,?\\s*|\\s*\\(\\s*)|(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)", "gi");
 const DEADLINE_SU_DOTS_RE = ubRegExp(String.raw `${UB_START}s\.\s*u(?:\.|${UB_END})`, "gi");
 const DEADLINE_ABBR_MASK_RE = ubRegExp(String.raw `${UB_START}(su|d|kl|nr|ml|maks|max)\.`, "gi");
 const RSVP_FOER_VERB_SOURCE = String.raw `(?:giv(?:e|er)?\s+(?:gerne\s+)?(?:os\s+|mig\s+)?besked|send(?:e)?\s+(?:gerne\s+)?besked|bekræft(?:e)?|meld(?:e)?\s+tilbage|indberet(?:tes|te)?|upload(?:es|e)?|aflever(?:es|e)?|tilmeld(?:es|e)?|svar(?:e)?)`;
@@ -167,13 +131,13 @@ export function parseDanishDate(raw, todayIso, weekStartIso, options) {
     if (TODAY_WORD_RE.test(lower))
         return todayIso;
     const weekdayMatch = WEEKDAY_WORD_RE.exec(lower);
-    if (!weekdayMatch && TOMORROW_WORD_RE.test(lower)) {
-        return addDaysIso(todayIso, 1);
-    }
-    if (weekdayMatch?.[0]) {
-        const targetDow = WEEKDAY_OFFSETS[weekdayMatch[0].toLowerCase()];
-        if (targetDow === undefined)
-            return null;
+    const targetDow = weekdayMatch?.[0]
+        ? WEEKDAY_OFFSETS[weekdayMatch[0].toLowerCase()]
+        : undefined;
+    const tomorrowIso = resolveTomorrowWithOptionalWeekday(lower, todayIso, weekdayMatch?.[0], targetDow);
+    if (tomorrowIso)
+        return tomorrowIso;
+    if (targetDow !== undefined) {
         const today = parseIsoParts(todayIso);
         if (!today)
             return null;

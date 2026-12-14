@@ -2,6 +2,7 @@ import {
   EXTRA_EXCURSION_CUE_SOURCE,
   KOMMENTER_DEADLINE_SOURCE,
   OUTAGE_CHANGE_CUE_SOURCE,
+  PARENT_SIGNUP_CUE_SOURCE,
 } from "./action-cues.ts";
 import { coerceNullString } from "./danish-date.ts";
 import {
@@ -106,6 +107,7 @@ const GIVE_BESKED_RSVP_RE = ubRegExp(
   String.raw`${UB_START}giv(?:e|er)?\s+(?:gerne\s+)?(?:os\s+|mig\s+)?besked\s+til\s+(?:os|mig|stuen|vuggestuen|børnehaven|sfo\w*|pædagog\w*|lærer\w*|kontoret|klassen)${UB_END}`,
   "i",
 );
+const PARENT_SIGNUP_RE = ubRegExp(PARENT_SIGNUP_CUE_SOURCE, "i");
 
 /** Classifies a Danish school action item while guarding proceeds-only `klassekasse` chatter against false `betaling`. */
 export function classifyItemType(
@@ -162,6 +164,7 @@ export function classifyItemType(
       text,
     ) ||
     GIVE_BESKED_RSVP_RE.test(text) ||
+    PARENT_SIGNUP_RE.test(text) ||
     (SU_TOKEN_RE.test(text) &&
       (!INVITE_ONLY_RE.test(text) || LEAD_RSVP_RE.test(text)) &&
       !MEDBRING_RE.test(text));

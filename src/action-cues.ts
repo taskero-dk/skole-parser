@@ -47,6 +47,26 @@ export const EXTRA_EXCURSION_CUE_SOURCE = [
   ),
   ubWrap("overnatning"),
   ubWrap("forårsværksted(?:et)?"),
+  `${UB_START}\\p{L}*gudstjeneste\\w*${UB_END}`,
+  ubWrap(
+    `(?:${BUS_GROUP_SUBJ}|skolen)\\s+(?:skal|går|tager)\\s+(?:sammen\\s+)?(?:i|til)\\s+\\p{L}*kirke(?:n)?`,
+  ),
+  ubWrap(
+    `(?:skal|går|tager)\\s+(?:${BUS_V2_SUBJ}|skolen)\\s+(?:sammen\\s+)?(?:i|til)\\s+\\p{L}*kirke(?:n)?`,
+  ),
+  ubWrap("(?:i|til)\\s+\\p{L}*kirke(?:n)?\\s+(?:sammen\\s+)?med"),
+].join("|");
+
+export const ASSIGNMENT_HANDIN_CUE_SOURCE = ubWrap(
+  "aflever(?:e|es|er|ing(?:\\s+af)?)?\\s+(?:(?:den|det|jeres|deres|sin|sine|en|et|ny|nye|færdig\\w*)\\s+){0,2}(?:månedsopgave\\w*|opgave(?:n|r|rne)?|boganmeldelse\\w*|bograpport\\w*|projekt(?:opgave)?\\w*|stil(?:en)?|rapport(?:en)?|produkt(?:et)?|fremlæggelse\\w*)",
+);
+
+export const PARENT_SIGNUP_CUE_SOURCE = [
+  ubWrap("tilmeld(?:e|er)?\\s+(?:sig|jer|dig)"),
+  ubWrap("skriv(?:e|er)?\\s+(?:sig|jer|dig)\\s+på"),
+  ubWrap(
+    "mangler\\s+(?:kun\\s+|stadig\\s+|endnu\\s+)?(?:at\\s+blive\\s+udfyldt|at\\s+få\\s+udfyldt)",
+  ),
 ].join("|");
 
 export const MONTHLY_GENITIVE_BRING_SOURCE = String.raw`${UB_START}(?:(?:(?:hver|denne|næste|naeste)\s+)?måneds|månedens)\s+(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag[^.!?\n]{0,65}(?:${UB_START}tage\s+[^.!?\n]{1,30}\s+med${UB_END}|${UB_START}medbring\w*${UB_END})`;
@@ -73,7 +93,7 @@ const BASE_ACTION_CUE_RE = ubRegExp(
 );
 
 export const ACTION_CUE_RE = ubRegExp(
-  `${BASE_ACTION_CUE_RE.source}|${OUTAGE_CHANGE_CUE_SOURCE}|${EXTRA_EXCURSION_CUE_SOURCE}|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}|${EXPLICIT_CONSENT_REQUEST_SOURCE}|${PROSE_EVENT_CUE_SOURCE}|${SPECIAL_BRING_DAY_SOURCE}|${MONTHLY_GENITIVE_BRING_SOURCE}`,
+  `${BASE_ACTION_CUE_RE.source}|${OUTAGE_CHANGE_CUE_SOURCE}|${EXTRA_EXCURSION_CUE_SOURCE}|${ASSIGNMENT_HANDIN_CUE_SOURCE}|${PARENT_SIGNUP_CUE_SOURCE}|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}|${EXPLICIT_CONSENT_REQUEST_SOURCE}|${PROSE_EVENT_CUE_SOURCE}|${SPECIAL_BRING_DAY_SOURCE}|${MONTHLY_GENITIVE_BRING_SOURCE}`,
   "i",
 );
 

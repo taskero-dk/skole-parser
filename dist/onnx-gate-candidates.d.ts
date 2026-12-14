@@ -1,4 +1,6 @@
+import { isVacationOrAutoReplyNoise } from "./onnx-rescue-guards.ts";
 import type { ExtractedAction, HeuristicOptions } from "./types.ts";
+export { isVacationOrAutoReplyNoise };
 export type OnnxGateLabel = "stoej" | "pakke" | "opgave" | "aendring";
 export type OnnxGateProbs = Record<OnnxGateLabel, number>;
 export interface OnnxGateScore {

@@ -1,3 +1,4 @@
+import { carryShortImperativeTopic } from "./context-carry.ts";
 import {
   addDaysIso,
   diffDaysIso,
@@ -177,9 +178,11 @@ export function extractHeuristicActions(
     extractDates: (t) => extractNonDeadlineEventDates(t, anchorToday),
   });
 
+  let prevSegmentText: string | undefined;
   for (const [paraIndex, para] of paras.entries()) {
     if (isPhoto || UGE_WEEK_RE.test(para) || /:\s/.test(para)) {
       inheritedDate = pastOnlyDocDate;
+      if (isPhoto || UGE_WEEK_RE.test(para)) prevSegmentText = undefined;
     }
     const effectivePara = isPhoto ? stripBarePhotoHeaderLines(para) : para;
     const strippedPara = stripAulaCommentHeaders(effectivePara);
@@ -191,6 +194,8 @@ export function extractHeuristicActions(
 
     let paraSawStandingRule = false;
     for (const seg of mergedSegments) {
+      const prevSeg = prevSegmentText;
+      prevSegmentText = seg;
       const explicitDates = extractExplicitDates(seg, anchorToday);
       const dateState = advanceSegmentDateState({
         seg,
@@ -266,7 +271,9 @@ export function extractHeuristicActions(
           options.subjectHint,
           seg,
           effectiveDeadline,
-        ) ?? seg;
+        ) ??
+        carryShortImperativeTopic(seg, prevSeg) ??
+        seg;
 
       const quote = snapTruncatedPrefix(
         seg.replace(/\s+/g, " ").trim(),

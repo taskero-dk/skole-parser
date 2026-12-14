@@ -36,6 +36,7 @@ import {
   collectCancelledActionDates,
   isCoveredByExisting,
   isTripOrPackBlockedByCancellation,
+  isVacationOrAutoReplyNoise,
   mapOnnxLabelToItemType,
 } from "./onnx-rescue-guards.ts";
 import { normalizeLlmOutput } from "./post-layer.ts";
@@ -54,6 +55,8 @@ import {
 } from "./standing-rule-guard.ts";
 import type { ExtractedAction, HeuristicOptions, RawLlmItem } from "./types.ts";
 import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
+
+export { isVacationOrAutoReplyNoise };
 
 export type OnnxGateLabel = "stoej" | "pakke" | "opgave" | "aendring";
 export type OnnxGateProbs = Record<OnnxGateLabel, number>;
@@ -157,7 +160,7 @@ export function extractOnnxRescueCandidates(
     if (UGE_WEEK_RE.test(para) || /:\s/.test(para))
       inheritedDate = pastOnlyDocDate;
     const strippedPara = stripAulaCommentHeaders(para);
-    if (!strippedPara) continue;
+    if (!strippedPara || isVacationOrAutoReplyNoise(strippedPara)) continue;
     const blocks = isSingleBday
       ? [strippedPara]
       : groupCohesiveBlocks(strippedPara, false, anchorToday);
@@ -196,6 +199,7 @@ export function extractOnnxRescueCandidates(
         pickNonDeadlineSegmentDate(clean, explicitDates, candDl, anchorToday);
       if (
         MENU_DOC_RE.test(clean) ||
+        isVacationOrAutoReplyNoise(clean) ||
         isOnnxCandidateNoise(clean, { date: candOwnDate, deadline: candDl })
       )
         continue;
@@ -322,6 +326,7 @@ export function applyOnnxGateToActions(params: {
           )
         : baseTimePlace;
     if (
+      isVacationOrAutoReplyNoise(cand.segment) ||
       isOnnxCandidateNoise(cand.segment, {
         date: nonDeadlineDate,
         deadline,

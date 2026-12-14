@@ -1,4 +1,4 @@
-import { EXTRA_EXCURSION_CUE_SOURCE, KOMMENTER_DEADLINE_SOURCE, OUTAGE_CHANGE_CUE_SOURCE, } from "./action-cues.js";
+import { EXTRA_EXCURSION_CUE_SOURCE, KOMMENTER_DEADLINE_SOURCE, OUTAGE_CHANGE_CUE_SOURCE, PARENT_SIGNUP_CUE_SOURCE, } from "./action-cues.js";
 import { coerceNullString } from "./danish-date.js";
 import { extractSubjectSwapPackingItem, isNegatedPackingText, stripQuotedTitles, } from "./excursion-guards.js";
 import { isCanteenMenuPriceNoise, isInstitutionalBudgetOrGovernanceNoise, } from "./governance-and-ocr-guards.js";
@@ -50,6 +50,7 @@ const EXCURSION_TYPE_RE = ubRegExp(String.raw `udflugt|lejrskole|ekskursion|teat
 const LUCIA_EVENT_RE = ubRegExp(String.raw `${UB_START}(?:gå\s+)?lucia(?:\s*optog\w*|fest)?${UB_END}`, "i");
 const LUCIA_EXTERNAL_TRIP_RE = wordWrap("kirke\\w*|plejehjem\\w*|museum|museet|bussen|toget|udflugt\\w*|ekskursion\\w*|på\\s+tur");
 const GIVE_BESKED_RSVP_RE = ubRegExp(String.raw `${UB_START}giv(?:e|er)?\s+(?:gerne\s+)?(?:os\s+|mig\s+)?besked\s+til\s+(?:os|mig|stuen|vuggestuen|børnehaven|sfo\w*|pædagog\w*|lærer\w*|kontoret|klassen)${UB_END}`, "i");
+const PARENT_SIGNUP_RE = ubRegExp(PARENT_SIGNUP_CUE_SOURCE, "i");
 /** Classifies a Danish school action item while guarding proceeds-only `klassekasse` chatter against false `betaling`. */
 export function classifyItemType(text, llmType) {
     const normalizedLlm = coerceNullString(llmType)?.toLowerCase();
@@ -87,6 +88,7 @@ export function classifyItemType(text, llmType) {
         /svarfrist|tilmelding|indskrivning|sidste\s+frist|deadline\s+for/i.test(text) ||
         /(?:d\.?\s*)?\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)/i.test(text) ||
         GIVE_BESKED_RSVP_RE.test(text) ||
+        PARENT_SIGNUP_RE.test(text) ||
         (SU_TOKEN_RE.test(text) &&
             (!INVITE_ONLY_RE.test(text) || LEAD_RSVP_RE.test(text)) &&
             !MEDBRING_RE.test(text));

@@ -1,12 +1,15 @@
 import {
   addDaysIso,
   coerceNullString,
+  DOW_MON0_MAP,
   diffDaysIso,
   extractMonthlyOrdinalPhrase,
+  ORD_MONTH_MAP,
   parseIsoParts,
   resolveMonthlyOrdinalWeekday,
   resolveRecurringMonthlyWeekday,
   resolveSchoolYearDate,
+  resolveTomorrowWithOptionalWeekday,
 } from "./iso-date.ts";
 import { maskProseClockTimes } from "./ocr-place-time.ts";
 import {
@@ -31,44 +34,8 @@ export {
 export const AULA_POST_META_LINE_RE =
   /^(?:(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s+\d{1,2}[./]\d{1,2}|i\s+(?:går|dag)\s+kl\.?\s*\d{1,2}[:.]\d{2})\s*[•·\-–]\s*til\s+/i;
 
-const DANISH_MONTHS: Record<string, number> = {
-  jan: 1,
-  januar: 1,
-  feb: 2,
-  februar: 2,
-  mar: 3,
-  marts: 3,
-  apr: 4,
-  april: 4,
-  maj: 5,
-  jun: 6,
-  juni: 6,
-  jul: 7,
-  juli: 7,
-  aug: 8,
-  august: 8,
-  sep: 9,
-  sept: 9,
-  september: 9,
-  okt: 10,
-  oktober: 10,
-  nov: 11,
-  november: 11,
-  dec: 12,
-  december: 12,
-};
-
-const WEEKDAY_OFFSETS: Record<string, number> = {
-  mandag: 0,
-  tirsdag: 1,
-  onsdag: 2,
-  torsdag: 3,
-  fredag: 4,
-  lørdag: 5,
-  lordag: 5,
-  søndag: 6,
-  sondag: 6,
-};
+const DANISH_MONTHS = ORD_MONTH_MAP;
+const WEEKDAY_OFFSETS = DOW_MON0_MAP;
 
 const SLASH_UNIT_AFTER_RE = ubRegExp(
   String.raw`^(?:[.\s-]*(?:l|liter|dl|cl|ml|kg|g|tsk|spsk|stk|km\/t)${UB_END}|[.\s-]+(?:time(?:rs|r)?|t|klasse(?:r|n|trin)?)${UB_END}|(?:\.\s*|\s+|-)kl(?:\.(?!\s*\d)|${UB_END}(?!\.?\s*\d)))`,
@@ -100,7 +67,6 @@ const DOT_DATE_MATCH_RE = ubRegExp(
   "g",
 );
 const TODAY_WORD_RE = wordWrap("i\\s+dag|dagens", "");
-const TOMORROW_WORD_RE = wordWrap("i\\s+morgen", "");
 const WEEKDAY_WORD_RE = wordWrap(
   "mandag|tirsdag|onsdag|torsdag|fredag|lørdag|lordag|søndag|sondag",
 );
@@ -117,7 +83,7 @@ const FORWARD_WEEKDAY_CUE_RE = wordWrap(
   "(?:på|inden|senest|til|før)\\s+(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)",
 );
 const MULTI_WEEKDAY_RE = wordWrap(
-  "(?:(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)",
+  "(?:i\\s+morgen(?:\\s*,?\\s*|\\s*\\(\\s*)|(?:på|inden|senest|til|før|næste)\\s+)?(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|lordag|sondag)",
   "gi",
 );
 const DEADLINE_SU_DOTS_RE = ubRegExp(
@@ -277,12 +243,17 @@ export function parseDanishDate(
   if (TODAY_WORD_RE.test(lower)) return todayIso;
 
   const weekdayMatch = WEEKDAY_WORD_RE.exec(lower);
-  if (!weekdayMatch && TOMORROW_WORD_RE.test(lower)) {
-    return addDaysIso(todayIso, 1);
-  }
-  if (weekdayMatch?.[0]) {
-    const targetDow = WEEKDAY_OFFSETS[weekdayMatch[0].toLowerCase()];
-    if (targetDow === undefined) return null;
+  const targetDow = weekdayMatch?.[0]
+    ? WEEKDAY_OFFSETS[weekdayMatch[0].toLowerCase()]
+    : undefined;
+  const tomorrowIso = resolveTomorrowWithOptionalWeekday(
+    lower,
+    todayIso,
+    weekdayMatch?.[0],
+    targetDow,
+  );
+  if (tomorrowIso) return tomorrowIso;
+  if (targetDow !== undefined) {
     const today = parseIsoParts(todayIso);
     if (!today) return null;
     const utcDow = new Date(

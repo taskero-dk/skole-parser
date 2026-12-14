@@ -15,6 +15,7 @@ const WEEKDAY_GLOBAL_RE = wordWrap([
 ], "gi");
 const NEXT_WORD_RE = wordWrap(["næste"]);
 const TODAY_WORD_RE = wordWrap(["i\\s+dag", "dagens"]);
+const TOMORROW_WORD_RE = wordWrap(["i\\s+morgen"]);
 const MULTI_DATE_SUBJECT_SKIP_RE = wordWrap([
     "årshjul\\w*",
     "årsplan\\w*",
@@ -133,6 +134,7 @@ export function groundDate(emittedDate, dateText, itemContextText, todayIso, wee
                 const pastWeekOverflow = Boolean(weekStartIso &&
                     weekStartIso < todayIso &&
                     !NEXT_WORD_RE.test(snapCtx) &&
+                    !TOMORROW_WORD_RE.test(snapCtx) &&
                     emittedIso > addDaysIso(weekStartIso, 6));
                 if (mentionedDows.size > 0 &&
                     ((emittedDow !== null && !mentionedDows.has(emittedDow)) ||

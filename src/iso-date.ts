@@ -1,4 +1,4 @@
-import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.ts";
+import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -119,7 +119,7 @@ const ORDINAL_WORD_MAP: Record<string, WeekdayOrdinal> = {
   sidste: "last",
 };
 
-const DOW_MON0_MAP: Record<string, number> = {
+export const DOW_MON0_MAP: Record<string, number> = {
   mandag: 0,
   tirsdag: 1,
   onsdag: 2,
@@ -131,7 +131,7 @@ const DOW_MON0_MAP: Record<string, number> = {
   sondag: 6,
 };
 
-const ORD_MONTH_MAP: Record<string, number> = {
+export const ORD_MONTH_MAP: Record<string, number> = {
   jan: 1,
   januar: 1,
   feb: 2,
@@ -312,4 +312,26 @@ export function extractMonthlyOrdinalPhrase(text: string): string | null {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+const ISO_TOMORROW_WORD_RE = wordWrap("i\\s+morgen");
+
+/** Honors "i morgen" (including Sunday rollover on "i morgen mandag") when tomorrow matches the mentioned weekday. */
+export function resolveTomorrowWithOptionalWeekday(
+  lowerText: string,
+  todayIso: string,
+  weekdayToken: string | undefined,
+  targetMonDow: number | undefined,
+): string | null {
+  if (!ISO_TOMORROW_WORD_RE.test(lowerText)) return null;
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  if (!weekdayToken) return tomorrowIso;
+  if (targetMonDow === undefined) return null;
+  const parts = parseIsoParts(tomorrowIso);
+  if (!parts) return null;
+  const tomorrowMonDow =
+    (new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay() +
+      6) %
+    7;
+  return tomorrowMonDow === targetMonDow ? tomorrowIso : null;
 }

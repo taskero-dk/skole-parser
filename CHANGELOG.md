@@ -4,6 +4,20 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-12-14
+
+### Added
+- Church and holiday service trips (`Julegudstjeneste`, `Vi skal i kirke ...`) now extract and classify as `type: "tur"` across calendar entries, prose, and excursion rules.
+- Formal assignment hand-in lines (`Aflevere månedsopgave i matematik.`) under weekday headings extract as dated hand-in actions cleanly.
+- Soft parent sign-up wording without `HUSK` (`tilmelde sig`, `skrive jer på`, `mangler kun at blive udfyldt`) extracts as `type: "svarfrist"` in the `parent_task` stream.
+- Short contextless imperatives (e.g. `HUSK at skrive jer på.`) carry the event topic noun from the preceding sentence (`src/context-carry.ts`) so titles stay self-explanatory.
+- Childless shared-post deduplication in `reconcileFamilyAulaPlan` (`foldChildlessSharedDuplicates`) folds redundant `child: ""` duplicates when a matching child-specific `(date, normalized title)` item exists, while preserving unique shared items.
+- Tightly scoped ONNX hard-anchor protection in `isHardAnchoredOnnxAction` for dated school events and sign-ups (`Lucia`, `Julegudstjeneste`, `Biblioteket`, `Fælles morgenmad`, `Skrive jer på`) while continuing to reject social chatter, recaps, and boilerplate noise.
+- Out-of-office, personal vacation, and auto-reply noise guard (`isVacationOrAutoReplyNoise`) in ONNX rescue (`src/onnx-rescue-guards.ts` and `src/onnx-gate-candidates.ts`) to prevent false `svarfrist` rescues on uncalibrated `opgave` scores.
+
+### Fixed
+- Sunday rollover on `"i morgen mandag"` (`resolveTomorrowWithOptionalWeekday` and `groundDate`) now honors `"i morgen"` (`today + 1`) instead of resolving `"mandag"` to the past Monday of the same ISO week.
+
 ## [0.3.3] - 2026-12-11
 
 ### Added

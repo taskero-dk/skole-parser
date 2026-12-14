@@ -1,3 +1,4 @@
+import { carryShortImperativeTopic } from "./context-carry.js";
 import { addDaysIso, diffDaysIso, extractDeadlineFromText, extractExplicitDates, } from "./danish-date.js";
 import { resolveDocAnchorContext } from "./date-grounding.js";
 import { dedupeActions } from "./dedupe.js";
@@ -96,9 +97,12 @@ export function extractHeuristicActions(rawText, options) {
         findTime: findTimeExpression,
         extractDates: (t) => extractNonDeadlineEventDates(t, anchorToday),
     });
+    let prevSegmentText;
     for (const [paraIndex, para] of paras.entries()) {
         if (isPhoto || UGE_WEEK_RE.test(para) || /:\s/.test(para)) {
             inheritedDate = pastOnlyDocDate;
+            if (isPhoto || UGE_WEEK_RE.test(para))
+                prevSegmentText = undefined;
         }
         const effectivePara = isPhoto ? stripBarePhotoHeaderLines(para) : para;
         const strippedPara = stripAulaCommentHeaders(effectivePara);
@@ -110,6 +114,8 @@ export function extractHeuristicActions(rawText, options) {
         const mergedSegments = mergeBlockContinuations(blocks, true);
         let paraSawStandingRule = false;
         for (const seg of mergedSegments) {
+            const prevSeg = prevSegmentText;
+            prevSegmentText = seg;
             const explicitDates = extractExplicitDates(seg, anchorToday);
             const dateState = advanceSegmentDateState({
                 seg,
@@ -165,7 +171,9 @@ export function extractHeuristicActions(rawText, options) {
                         (effectiveDeadline
                             ? null
                             : (inheritedDate ?? singlePhotoEventDate)));
-            const hintedSegment = formatTitleWithSubjectHint(options.subjectHint, seg, effectiveDeadline) ?? seg;
+            const hintedSegment = formatTitleWithSubjectHint(options.subjectHint, seg, effectiveDeadline) ??
+                carryShortImperativeTopic(seg, prevSeg) ??
+                seg;
             const quote = snapTruncatedPrefix(seg.replace(/\s+/g, " ").trim(), 220, 80);
             const inheritedTime = itemType === "tur" || itemType === "husk"
                 ? resolveTimeRange(nonDeadlineDate, paraIndex)

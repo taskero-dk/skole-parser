@@ -8,12 +8,13 @@ import { advanceSegmentDateState, isCohesiveBirthdayDocument, mergeBlockContinua
 import { isLlmNoiseAction, isOnnxCandidateNoise, isProceedsToClassFundOnly, MENU_DOC_RE, ROUTINE_HOMEWORK_RE, } from "./noise-filters.js";
 import { findTimeExpression } from "./ocr-clean.js";
 import { buildParagraphTimeRangeResolver, mergeTimeRangeIntoTimePlace, } from "./ocr-place-time.js";
-import { collectCancelledActionDates, isCoveredByExisting, isTripOrPackBlockedByCancellation, mapOnnxLabelToItemType, } from "./onnx-rescue-guards.js";
+import { collectCancelledActionDates, isCoveredByExisting, isTripOrPackBlockedByCancellation, isVacationOrAutoReplyNoise, mapOnnxLabelToItemType, } from "./onnx-rescue-guards.js";
 import { normalizeLlmOutput } from "./post-layer.js";
 import { prepareTextChunks } from "./pre-layer.js";
 import { buildTitleFromSegment, extractRsvpPaySnippet, extractTimePlace, formatTitleWithSubjectHint, groupCohesiveBlocks, snapTruncatedPrefix, } from "./segment-helpers.js";
 import { hasConcreteActionAnchor, isStandingPolicyRule, } from "./standing-rule-guard.js";
 import { UB_START, ubRegExp, wordWrap } from "./unicode-boundary.js";
+export { isVacationOrAutoReplyNoise };
 const MAX_RESCUE_CANDIDATES = 16;
 const REL_TODAY_RE = wordWrap("dagens|i\\s+dag");
 const REL_TOMORROW_RE = wordWrap("i\\s+morgen");
@@ -78,7 +79,7 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
         if (UGE_WEEK_RE.test(para) || /:\s/.test(para))
             inheritedDate = pastOnlyDocDate;
         const strippedPara = stripAulaCommentHeaders(para);
-        if (!strippedPara)
+        if (!strippedPara || isVacationOrAutoReplyNoise(strippedPara))
             continue;
         const blocks = isSingleBday
             ? [strippedPara]
@@ -114,6 +115,7 @@ export function extractOnnxRescueCandidates(rawText, options, existingActions) {
             const candOwnDate = state.staleTodayAnchor ??
                 pickNonDeadlineSegmentDate(clean, explicitDates, candDl, anchorToday);
             if (MENU_DOC_RE.test(clean) ||
+                isVacationOrAutoReplyNoise(clean) ||
                 isOnnxCandidateNoise(clean, { date: candOwnDate, deadline: candDl }))
                 continue;
             if (isCoveredByExisting(clean, existingActions))
@@ -192,12 +194,13 @@ export function applyOnnxGateToActions(params) {
         const timePlace = itemType === "tur" || itemType === "husk"
             ? mergeTimeRangeIntoTimePlace(baseTimePlace, cand.inheritedTimeRange ?? null, findTimeExpression(cand.segment) !== null)
             : baseTimePlace;
-        if (isOnnxCandidateNoise(cand.segment, {
-            date: nonDeadlineDate,
-            deadline,
-            timePlace,
-            skipShortCheck: true,
-        }))
+        if (isVacationOrAutoReplyNoise(cand.segment) ||
+            isOnnxCandidateNoise(cand.segment, {
+                date: nonDeadlineDate,
+                deadline,
+                timePlace,
+                skipShortCheck: true,
+            }))
             continue;
         if (score.label === "opgave" && isProceedsToClassFundOnly(cand.segment))
             continue;

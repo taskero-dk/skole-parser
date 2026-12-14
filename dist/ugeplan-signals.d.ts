@@ -48,3 +48,9 @@ export declare function shouldSkipSilentPeDate(params: {
     filteredExtracted: ExtractedAction[];
     sink: UgeplanSignalSink;
 }): boolean;
+/**
+ * Folds away childless shared-post/message duplicates (`child: ""` / undefined)
+ * when a child-specific item already exists with the same `(date, normalized title)`,
+ * preserving childless items that have no matching child-specific item.
+ */
+export declare function foldChildlessSharedDuplicates(items: ExtractedAction[]): ExtractedAction[];

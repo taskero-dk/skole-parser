@@ -153,3 +153,39 @@ export function shouldSkipSilentPeDate(params) {
             (c.date === date || (!c.date && c.isoWeek === isoWeek)) &&
             PE_UGEPLAN_PRESENCE_RE.test(c.text)));
 }
+function normalizeSharedTitleKey(title) {
+    return title
+        .toLowerCase()
+        .replace(/[\p{P}\p{S}]+/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+function effectiveActionDateKey(action) {
+    return action.date ?? action.deadline ?? "";
+}
+/**
+ * Folds away childless shared-post/message duplicates (`child: ""` / undefined)
+ * when a child-specific item already exists with the same `(date, normalized title)`,
+ * preserving childless items that have no matching child-specific item.
+ */
+export function foldChildlessSharedDuplicates(items) {
+    const childSpecificKeys = new Set();
+    for (const item of items) {
+        if (!item.child?.trim())
+            continue;
+        const titleKey = normalizeSharedTitleKey(item.title);
+        if (!titleKey)
+            continue;
+        childSpecificKeys.add(`${effectiveActionDateKey(item)}|${titleKey}`);
+    }
+    if (childSpecificKeys.size === 0)
+        return items;
+    return items.filter((item) => {
+        if (item.child?.trim())
+            return true;
+        const titleKey = normalizeSharedTitleKey(item.title);
+        if (!titleKey)
+            return true;
+        return !childSpecificKeys.has(`${effectiveActionDateKey(item)}|${titleKey}`);
+    });
+}

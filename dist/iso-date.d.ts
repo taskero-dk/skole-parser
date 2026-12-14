@@ -17,9 +17,13 @@ export interface MonthlyOrdinalOptions {
     rollForwardToday?: string;
     recurringRefToday?: string;
 }
+export declare const DOW_MON0_MAP: Record<string, number>;
+export declare const ORD_MONTH_MAP: Record<string, number>;
 /** Resolves Danish monthly ordinal weekday phrases ("sidste fredag i hver måned", "den første onsdag i måneden", "hver måneds fjerde fredag", "sidste fredag i januar"). */
 export declare function resolveMonthlyOrdinalWeekday(text: string, todayIso: string, options?: MonthlyOrdinalOptions): string | null;
 /** Resolves only recurring monthly ordinal weekday phrases ("i hver måned" / "i måneden" / "hver måneds ...") to their next occurrence on or after `todayIso`. */
 export declare function resolveRecurringMonthlyWeekday(text: string, todayIso: string): string | null;
 /** Returns the normalized monthly ordinal weekday phrase if present (e.g. "sidste fredag i hver måned"). */
 export declare function extractMonthlyOrdinalPhrase(text: string): string | null;
+/** Honors "i morgen" (including Sunday rollover on "i morgen mandag") when tomorrow matches the mentioned weekday. */
+export declare function resolveTomorrowWithOptionalWeekday(lowerText: string, todayIso: string, weekdayToken: string | undefined, targetMonDow: number | undefined): string | null;

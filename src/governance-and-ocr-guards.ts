@@ -1,11 +1,17 @@
-import { ACTION_CUE_RE, HARD_DEADLINE_RE, MENU_DOC_RE } from "./action-cues.ts";
+import {
+  ACTION_CUE_RE,
+  HARD_DEADLINE_RE,
+  MENU_DOC_RE,
+  PARENT_SIGNUP_CUE_SOURCE,
+} from "./action-cues.ts";
+import { IN_SCHOOL_VISITOR_RE } from "./calendar-noise.ts";
 import {
   extractDanishPhone,
   extractMobilePayBox,
 } from "./contact-extractors.ts";
 import { AULA_POST_META_LINE_RE, extractExplicitDates } from "./danish-date.ts";
 import { hasExplicitConsentRequest } from "./hard-eval-guards.ts";
-import { stripGiftBudgetCaps } from "./noise-recap-guards.ts";
+import { isPastRecapNoise, stripGiftBudgetCaps } from "./noise-recap-guards.ts";
 import { findTimeExpression, normalizeOcrText } from "./ocr-clean.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
 import { SPECIAL_BRING_DAY_RE } from "./standing-rule-guard.ts";
@@ -288,16 +294,40 @@ export function stripAulaCommentHeaders(text: string): string {
     .join("\n");
 }
 
-/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
+const DATED_SCHOOL_EVENT_ANCHOR_RE = ubRegExp(
+  [
+    wordWrap([
+      "lucia(?:\\s*optog\\w*)?",
+      "\\p{L}*gudstjeneste\\w*",
+      "(?:besøg(?:er)?(?:\\s+(?:i|på))?|(?:skal|går|tager)\\s+(?:sammen\\s+)?(?:i|til)|i|til)\\s+\\p{L}*kirke(?:n)?",
+      "bibliotek(?:et|sbøger\\w*)?",
+      "skolebibliotek\\w*",
+      "mini-?bib\\w*",
+      "fælles\\s+morgenmad\\w*",
+    ]).source,
+    String.raw`${UB_START}morgenmad\w*${UB_END}(?=[^.!?\n]{0,40}${UB_START}(?:kl\.?|husk|medbring\w*|skriv(?:e|er)?\s+(?:jer|sig|dig)\s+på|tilmeld\w*|seddel|opgave)${UB_END})`,
+    PARENT_SIGNUP_CUE_SOURCE,
+  ].join("|"),
+  "i",
+);
+
+/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, dated school event/sign-up, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
 export function isHardAnchoredOnnxAction(action: ExtractedAction): boolean {
+  const combined = `${action.title} ${action.quote}`;
+  const hasDatedSchoolAnchor = Boolean(
+    action.date &&
+      !isPastRecapNoise(combined) &&
+      !IN_SCHOOL_VISITOR_RE.test(combined) &&
+      (SPECIAL_BRING_DAY_RE.test(combined) ||
+        DATED_SCHOOL_EVENT_ANCHOR_RE.test(combined)),
+  );
   return Boolean(
     action.mobilePayBox ||
       action.rsvpPhone ||
       action.url ||
       action.deadline ||
       hasExplicitConsentRequest(action.quote) ||
-      (action.date &&
-        SPECIAL_BRING_DAY_RE.test(`${action.title} ${action.quote}`)) ||
+      hasDatedSchoolAnchor ||
       isBioExcursionText(action.quote) ||
       isBioExcursionText(action.title),
   );

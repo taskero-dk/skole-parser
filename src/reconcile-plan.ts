@@ -22,6 +22,7 @@ import type { ExtractedAction, TimetableLesson } from "./types.ts";
 import {
   collectDocSignalsIntoSink,
   collectSkemaTextSignals,
+  foldChildlessSharedDuplicates,
   getMondayOfIsoWeekUtc,
   hasSubstantiveDailyContent,
   partitionUgeplanSections,
@@ -377,10 +378,10 @@ export function reconcileFamilyAulaPlan(
       mergedFallbacks.push(fb);
     }
   }
-  const deduped = [
+  const deduped = foldChildlessSharedDuplicates([
     ...baseItems.filter((_, idx) => !consumedBaseIdx.has(idx)),
     ...mergedFallbacks,
-  ];
+  ]);
   return {
     actions: sortActionsByPriority(deduped, params.todayIso),
     silentPeAlerts,

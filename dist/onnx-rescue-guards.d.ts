@@ -1,4 +1,6 @@
 import type { ExtractedAction, ItemType } from "./types.ts";
+/** Filters out-of-office, personal vacation, and auto-reply messages so ONNX rescue never emits false `svarfrist` items. */
+export declare function isVacationOrAutoReplyNoise(text: string): boolean;
 /** True when a rescue segment is already covered by an existing extracted action. */
 export declare function isCoveredByExisting(seg: string, existingActions: ExtractedAction[]): boolean;
 /** Collects dates with an active `aendring` cancellation (excluding food-only closures and rescheduled target dates). */
