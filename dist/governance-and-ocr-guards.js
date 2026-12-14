@@ -173,7 +173,7 @@ const SINGLE_DAY_OR_TODAY_RE = wordWrap("mandag|tirsdag|onsdag|torsdag|fredag|l�
 const FAGDAG_WORD_RE = wordWrap("(?:kommende|næste)?\\s*fagdag");
 const CURRICULUM_ACTION_KEEP_RE = wordWrap("ud\\s+af\\s+huset|ekskursion|udflugt|medbring\\w*|husk|aflyst|aflysning|lukket|ændr\\w*|tidligt\\s+fri|skiftetøj|regntøj|badetøj|madpakke|drikkedunk");
 const BARE_PICKUP_LINE_RE = ubRegExp(String.raw `^\s*(?:husk\s+(?:at\s+)?)?(?:afhent(?:e|ning(?:\s+af)?)|tider\s+for\s+afhentning(?:\w*\s+af)?)${UB_END}`, "i");
-/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 743 45345`). */
+/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 123 45678`). */
 export function isBareContactLine(text) {
     return BARE_CONTACT_LINE_RE.test(text);
 }

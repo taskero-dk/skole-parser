@@ -15,7 +15,7 @@ describe("B53 PDF tables, masthead dates, headings, and follow-up merging", () =
     const rawWide = [
       "Mandag 7/12                                  Torsdag 10/12",
       "08:00 - 13:30 Dansk og geografi.             Klassekasse: Indbetal 120 kr. til MobilePay",
-      "                                             Box 7492MK senest torsdag d. 10/12 til",
+      "                                             Box 5678CD senest torsdag d. 10/12 til",
       "Vi gennemgår tekster om Norden.",
       "                                             juleafslutning.",
       "Tirsdag 8/12",
@@ -103,7 +103,7 @@ describe("B53 PDF tables, masthead dates, headings, and follow-up merging", () =
 
   it("joins callout titles onto bodies, filters bare section headings, and preserves trip titles", () => {
     const joined = joinSoftProseLineWraps(
-      "Deltagerbetaling\nDeltagerbetaling til hytteleje er 220 kr. til MobilePay Box 5810KL senest fredag d. 4/12.",
+      "Deltagerbetaling\nDeltagerbetaling til hytteleje er 220 kr. til MobilePay Box 1234AB senest fredag d. 4/12.",
     );
     expect(joined).toContain(
       "Deltagerbetaling: Deltagerbetaling til hytteleje",

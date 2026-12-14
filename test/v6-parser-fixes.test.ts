@@ -169,7 +169,7 @@ describe("V6 parser structural fixes", () => {
       deadline: "2026-12-04",
     });
 
-    const terseRsvp = extractHeuristicActions("11/12 til tlf. 50002233", {
+    const terseRsvp = extractHeuristicActions("11/12 til tlf. 20304050", {
       today: "2026-12-03",
       source: "photo",
     });
@@ -178,7 +178,7 @@ describe("V6 parser structural fixes", () => {
       type: "svarfrist",
       date: null,
       deadline: "2026-12-11",
-      rsvpPhone: "50002233",
+      rsvpPhone: "20304050",
     });
   });
 
@@ -251,7 +251,7 @@ describe("V6 parser structural fixes", () => {
       "K ære forældre",
       "Kommende fagdag skal vi have dansk",
       "Afhente julesmåkage dej",
-      "Direkte tlf. 743 45345",
+      "Direkte tlf. 123 45678",
       'Lektier: I denne uge læser vi "På tur til byen…"',
       "Pia: Er der hårtørrere i svømmehallen?",
       "Pia: Er det meningen de spiser inden?",

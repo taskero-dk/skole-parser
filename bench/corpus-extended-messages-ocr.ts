@@ -92,12 +92,12 @@ export const EXTENDED_MESSAGES_OCR_CORPUS: BenchmarkCase[] = [
   msg(
     "msg-13",
     "Grouped cabin-fee payment callout with MobilePay Box and deadline",
-    "Deltagerbetaling\nDeltagerbetaling til hytteleje er 220 kr. til MobilePay Box 5810KL senest fredag d. 4/12.",
+    "Deltagerbetaling\nDeltagerbetaling til hytteleje er 220 kr. til MobilePay Box 1234AB senest fredag d. 4/12.",
     [
       exp("betaling", ["hytteleje"], {
         deadline: "2026-12-04",
         amountDkk: 220,
-        mobilePayBox: "5810KL",
+        mobilePayBox: "1234AB",
       }),
     ],
     { child: "Noah", normalizeOcr: true },
@@ -221,7 +221,7 @@ export const EXTENDED_MESSAGES_OCR_CORPUS: BenchmarkCase[] = [
     "adv-11",
     "post",
     "Daycare inverted V2 named-subject past-perfect excursion recap (zero actions)",
-    "I dag har Mette og Sofie K været på tur med Lukas, Alma og Noah til biblioteket, hvor børnene hørte historier.",
+    "I dag har Mette og Sofie været på tur med Lukas, Alma og Noah til biblioteket, hvor børnene hørte historier.",
     [],
     { publishedDateIso: "2026-11-30" },
   ),

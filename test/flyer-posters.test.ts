@@ -86,8 +86,8 @@ describe("Build 32 physical flyers, decorative poster OCR & multi-event slips", 
     const mixed = [
       "INVITATION TII 1ULEFROKOST 0G 1ULEHYGGE",
       "Fredag d. 11/12 kl. 17.00-20.30",
-      "Betal 150 kr. på MobilePay 1045AB",
-      "SU senest 4/12 på 20112233",
+      "Betal 150 kr. på MobilePay 1234AB",
+      "SU senest 4/12 på 20304050",
       "Lejrskole d. 4.12-6.12 i Skovhytten",
     ].join("\n");
 
@@ -95,8 +95,8 @@ describe("Build 32 physical flyers, decorative poster OCR & multi-event slips", 
     expect(cleaned).toContain("INVITATION TIL JULEFROKOST OG JULEHYGGE");
     expect(cleaned).toContain("11/12");
     expect(cleaned).toContain("17.00-20.30");
-    expect(cleaned).toContain("MobilePay 1045AB");
-    expect(cleaned).toContain("20112233");
+    expect(cleaned).toContain("MobilePay 1234AB");
+    expect(cleaned).toContain("20304050");
 
     // Date range d. 4.12-6.12 must NEVER be mistaken for a clock time
     expect(extractTimePlace("Lejrskole d. 4.12-6.12 i gymnastiksalen")).toBe(

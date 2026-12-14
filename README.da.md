@@ -4,7 +4,9 @@
 
 **Deterministisk, afhængighedsfri dansk skole- og forældretekst-parser under MIT-licens.**
 
-`skole-parser` er den fælles, 100 % lokale danske skoleparser bag den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (*"Skoletaske + Ro"*, GNU AGPLv3) samt selvhostede smart-home-motorer (`aula-local-engine` / `aula-smart-ha`), familiekalendere og lokale automatiseringer. Biblioteket udtrækker konkrete handlinger fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede *skole sedler* - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere).
+`skole-parser` udtrækker datoer, frister, husketing, skemaændringer og forældreopgaver fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede skolesedler - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere). Biblioteket bruges i den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (GNU AGPLv3) samt i de lokale Home Assistant-projekter [aula-local-engine](https://github.com/DKAnord/aula-local-engine) og [aula-smart-ha](https://github.com/DKAnord/aula-smart-ha).
+
+> **Bemærk om installation:** `skole-parser` er endnu ikke publiceret på npm. Pakken installeres direkte fra [GitHub Release-tarball eller tag (`v0.3.4`)](#installation-node--18-nul-netværk--licens) nedenfor.
 
 ---
 
@@ -77,16 +79,18 @@ Præcist JSON-output fra `extractHeuristicActions(...)`:
 
 ## Arkitektur: `./core` vs. `./aula` & OCR-kontrakt
 
-- **`skole-parser/core`:** Ren dansk tekst- og datoparser (`extractHeuristicActions`, `normalizeOcrText`, `prepareTextChunks`, `parseDanishDate`, `buildTextExtractionPrompt`, `buildCompactExtractionPrompt`, `buildImageExtractionPrompt`, `normalizeLlmOutput`, `dedupeActions`, `buildIcsCalendar`) helt uden SFO-tilstande eller app-specifikke hjælpere.
+- **`skole-parser/core`:** Ren dansk tekst- og datoparser (`extractHeuristicActions`, `normalizeOcrText`, `prepareTextChunks`, `parseDanishDate`, `extractOnnxRescueCandidates`, `applyOnnxGateToActions`, `buildTextExtractionPrompt`, `buildCompactExtractionPrompt`, `buildImageExtractionPrompt`, `normalizeLlmOutput`, `dedupeActions`, `buildIcsCalendar`) helt uden SFO-tilstande eller app-specifikke hjælpere.
 - **`skole-parser/aula`:** Valgfri hjælpere til Aula og familie-apps (`shouldFlipToTomorrow` med konfigurerbare `checkedOutStates` / `noisyPresenceStates`, `deriveTimetableGearFallbacks` med konfigurerbare `gearRules`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream` og `resolveActionCompletionKind`). Roden `"skole-parser"` re-eksporterer alt bagudkompatibelt.
-- **OCR-kontrakt (`normalizeOcrText`):** Samler bindestreger over linjeskift (`fødsels-\ndag` -> `fødselsdag`), retter `O`/`l`-fejl i eksplicitte danske datoer og klokkeslæt (`kl. l4:OO` -> `kl. 14:00`, `d. l5/l2` -> `d. 15/12`) og fjerner støjstreger fra `PdfBox-Android`, ML Kit, Apple Vision, PdfRenderer og PDFKit. Kører automatisk ved `source: "photo"` eller `normalizeOcr: true`.
-- **Begrænsninger & kritiske frister:** Deterministiske regler har en naturlig lang hale på utraditionelt formuleret prosa og meget støjet OCR. Ved betalinger, ture og SU-frister bør `./core` kombineres med Lag 2 lokal LLM (`prompts.ts` + `normalizeLlmOutput`) og manuel bekræftelse før lagring.
+- **OCR-kontrakt (`normalizeOcrText`):** Samler bindestreger over linjeskift (`fødsels-\ndag` -> `fødselsdag`), retter `O`/`l`-fejl i eksplicitte danske datoer og klokkeslæt (`kl. l4:OO` -> `kl. 14:00`, `d. l5/l2` -> `d. 15/12`) og fjerner støjstreger fra `PdfBox-Android`, ML Kit, Apple Vision, PdfRenderer, PDFKit og Tesseract. Kører automatisk ved `source: "photo"` eller `normalizeOcr: true`.
+- **Begrænsninger & vigtige frister:** Deterministiske regler har en naturlig lang hale på utraditionelt formuleret prosa og meget støjet OCR. Ved betalinger, ture og SU-frister bør `./core` kombineres med den valgfri CPU-klassifikator (`SkoleGateV7`) eller Lag 2 lokal LLM (`prompts.ts` + `normalizeLlmOutput`) samt manuel bekræftelse før lagring.
 
 ---
 
-## Evalueringsbenchmark (`npm run bench`)
+## Syntetisk regressions-benchmark (`npm run bench`)
 
-Kør `npm run bench` mod det 100-cases anonymiserede syntetiske korpus i `bench/` (EasyIQ inkl. `0128` udskoling, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula, dagtilbud, flerspaltede PDF'er, krøllede OCR-sedler, samtykke/betaling og idrætsaflysninger) samt de 41 testfiler i `test/`:
+Kør `npm run bench` mod det 100-cases anonymiserede syntetiske regressionskorpus i `bench/` (EasyIQ inkl. `0128` udskoling, MinUddannelse, Meebook, Docendo, SystematicMomo, Aula, dagtilbud, flerspaltede PDF'er, krøllede OCR-sedler, samtykke/betaling og idrætsaflysninger) samt de 44 testfiler i `test/`.
+
+> **Bemærk om benchmarkets afgrænsning:** `bench/` er et internt **syntetisk regressions-benchmark**, ikke et uafhængigt/unseen holdout-sæt. Flere cases overlapper mønstre fra unit-tests i `test/`, så tallene måler regressionssikring - ikke generalisering til ukendte skoler.
 
 | Category | Cases | Expected | Predicted | TP | FP | FN | Precision | Recall | F1 | Critical Recall | Noise Rejection |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -102,12 +106,12 @@ Kør `npm run bench` mod det 100-cases anonymiserede syntetiske korpus i `bench/
 
 ## Åbne CPU-modelvægte (`SkoleGateV7`, MIT)
 
-Ud over den deterministiske parser udgiver vi vægtene til vores kompakte **26 MB danske CPU-klassifikator (`SkoleGateV7`)** under **MIT-licens** i GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
+Ud over den deterministiske parser udgiver vi vægtene til en kompakt **~26,5 MiB dansk CPU-klassifikator (`SkoleGateV7`)** under **MIT-licens** i GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
 
 - **Basemodel:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
-- **Klasser & tærskler:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · anbefalede driftstærskler `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (passer direkte til `applyOnnxGateToActions` / `extractOnnxRescueCandidates` i `skole-parser/core`)
-- **Træningsdata:** 13.019 mærkede danske sætninger bygget udelukkende på offentlige danske skoledokumenter, syntetiske eksempler og syntetisk OCR-støj med automatisk anti-ekko- og PII-kontrol (aldrig på brugeres live Aula-data)
-- **Fil & SHA-256:** `skole-gate-v7-fp16.onnx` (`27.777.267` bytes, ~15-25 ms pr. linje på CPU via ONNX Runtime på Android/desktop eller Core ML på iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239` (sammen med `vocab.txt` og `model_meta.json`)
+- **Klasser & tærskler:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · driftstærskler `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (passer direkte til `applyOnnxGateToActions` / `extractOnnxRescueCandidates` i `skole-parser/core`)
+- **Træningsdata:** 13.019 mærkede danske sætninger bygget på offentlige danske skoledokumenter, syntetiske eksempler og syntetisk OCR-støj med automatisk PII- og overlap-kontrol mod holdout-sæt (aldrig på brugeres live Aula-data)
+- **Fil & SHA-256:** `skole-gate-v7-fp16.onnx` (`27.777.267` bytes, ~15-25 ms pr. linje på desktop-CPU via ONNX Runtime eller konverteret til Core ML på iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239` (sammen med `vocab.txt` og `model_meta.json`)
 
 ---
 
@@ -116,16 +120,16 @@ Ud over den deterministiske parser udgiver vi vægtene til vores kompakte **26 M
 Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18`, React Native / Hermes og browsere (ingen runtime-afhængigheder):
 
 ```bash
-# 1) Verificérbar release-tarball (tjek SHA-256 mod release-noterne)
-curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.3/skole-parser-0.3.3.tgz
-sha256sum skole-parser-0.3.3.tgz
-npm install ./skole-parser-0.3.3.tgz
+# 1) Release-tarball (tjek SHA-256 mod release-noterne)
+curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.4/skole-parser-0.3.4.tgz
+sha256sum skole-parser-0.3.4.tgz
+npm install ./skole-parser-0.3.4.tgz
 
 # 2) Eller direkte via præbygget GitHub-tag
-npm install github:taskero-dk/skole-parser#v0.3.3
+npm install github:taskero-dk/skole-parser#v0.3.4
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.
-- **Licens & governance:** `skole-parser` og CPU-vægtene (`SkoleGateV7`) udgives under **MIT-licens** uden CLA (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)), bygget til genbrug i mobilapps, lokale smart-home-motorer (`aula-local-engine` / `aula-smart-ha`) og automatiseringer. Mobilappen [Taskero](https://github.com/taskero-dk/taskero) er **100 % gratis, reklamefri og open source (AGPLv3)** med Aula, Holdsport, `+Husk` og lokal OCR - hentes direkte uden konto via [Apple App Store](https://apps.apple.com/dk/app/taskero/id6840177449), 1-kliks Android APK på [taskero.dk/beta/apk](https://taskero.dk/beta/apk) og Google Play.
+- **Licens & projekter:** `skole-parser` og CPU-vægtene (`SkoleGateV7`) udgives under [MIT-licens](LICENSE) (se [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) og [SECURITY.md](SECURITY.md)). Bruges af den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (GNU AGPLv3; live i iOS App Store, Android APK, Google Play på vej) samt MIT-projekterne [aula-local-engine](https://github.com/DKAnord/aula-local-engine) og [aula-smart-ha](https://github.com/DKAnord/aula-smart-ha).
 
 *Taskero og `skole-parser` er uafhængige værktøjer og er ikke tilknyttet KOMBIT A/S, Aula eller MitID.*

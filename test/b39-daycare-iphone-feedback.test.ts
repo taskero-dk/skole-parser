@@ -18,7 +18,7 @@ const POST_OPTS = {
 describe("Build 39 daycare/vuggestue iPhone beta feedback parser fixes", () => {
   it("suppresses inverted V2 named-subject past-perfect excursion recaps while preserving future trips", () => {
     const namedRecap =
-      "I dag har Mette og Sofie K været på tur med Lukas, Alma og Noah til biblioteket, hvor børnene hørte historier.";
+      "I dag har Mette og Sofie været på tur med Lukas, Alma og Noah til biblioteket, hvor børnene hørte historier.";
     expect(isNoiseSegment(namedRecap)).toBe(true);
     expect(extractHeuristicActions(namedRecap, POST_OPTS)).toEqual([]);
     expect(

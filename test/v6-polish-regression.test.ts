@@ -127,7 +127,7 @@ describe("V6 polish regression guards", () => {
       "Mødested: Skolegården",
       "Onsdag d. 16/12 tager 2.A på teatertur til Musikhuset kl. 09:15-12:30.",
       "Husk madpakke og drikkedunk.",
-      "Pris for billet er 80 kr., som indbetales på MobilePay Box 5193TR senest torsdag d. 10/12.",
+      "Pris for billet er 80 kr., som indbetales på MobilePay Box 5678CD senest torsdag d. 10/12.",
     ].join("\n");
     const teaterActions = extractHeuristicActions(teaterPost, {
       today: "2026-11-30",

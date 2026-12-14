@@ -262,7 +262,7 @@ const BARE_PICKUP_LINE_RE = ubRegExp(
   "i",
 );
 
-/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 743 45345`). */
+/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 123 45678`). */
 export function isBareContactLine(text: string): boolean {
   return BARE_CONTACT_LINE_RE.test(text);
 }

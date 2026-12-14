@@ -89,10 +89,10 @@ describe("prose Fredagsbreve, SFO standing-rule shield & compound -tur words", (
         date: "2026-12-04",
       },
       {
-        text: "Husk betaling af 40 kr. på MobilePay 4512AB for julehygge i SFO.",
+        text: "Husk betaling af 40 kr. på MobilePay 1234AB for julehygge i SFO.",
       },
       {
-        text: "Ring eller skriv til os på 21456789 hvis der er spørgsmål til garderoben.",
+        text: "Ring eller skriv til os på 12345678 hvis der er spørgsmål til garderoben.",
       },
     ];
 

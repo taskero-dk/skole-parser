@@ -9,8 +9,8 @@ Thank you for helping make Danish school and parent-message parsing sharper and 
 - `src/` - Zero-dependency, pure TypeScript modules (`< 400` lines per file):
   - `src/core.ts` (`skole-parser/core`): general-purpose Danish school-text parsing, OCR cleanup (`ocr-clean.ts`), date grounding, LLM prompt contracts, normalization, deduplication, and `.ics` export.
   - `src/aula.ts` (`skole-parser/aula`): optional family-app and Aula companions (`shouldFlipToTomorrow`, `deriveTimetableGearFallbacks`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream`, `resolveActionCompletionKind`).
-- `test/` - 41 Vitest suites covering Danish dates, pre/post layers, heuristic extraction, noise filters, timetable rules, completion classification, prompt contracts, OCR/runtime portability, and public benchmark regression floors.
-- `bench/` - A 100-case anonymized multi-platform synthetic evaluation corpus (`corpus-ugeplaner.ts`, `corpus-extended-ugeplaner.ts`, `corpus-messages-ocr.ts`, and `corpus-extended-messages-ocr.ts`) executed by `run-bench.ts`.
+- `test/` - 44 Vitest suites covering Danish dates, pre/post layers, heuristic extraction, noise filters, timetable rules, completion classification, prompt contracts, OCR/runtime portability, and synthetic benchmark regression floors.
+- `bench/` - A 100-case anonymized multi-platform synthetic regression corpus (`corpus-ugeplaner.ts`, `corpus-extended-ugeplaner.ts`, `corpus-messages-ocr.ts`, and `corpus-extended-messages-ocr.ts`) executed by `run-bench.ts`.
 
 ## Local Verification
 

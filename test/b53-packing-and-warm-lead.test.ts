@@ -89,7 +89,7 @@ describe("B53 packing-list sub-bullet & section heading filters", () => {
 describe("B53 photo warm-lead split & cohesive flyer preservation", () => {
   it("splits warm greeting/recap lead before a wrapped dated trip in photo flyers", () => {
     const raw = [
-      "Ugebrev uge 50 · 5.B · Skovbakkeskolen",
+      "Ugebrev uge 50 · 5.B · Bøgeskolen",
       "Kære forældre i 5.B.",
       "Tak for en dejlig start på december sidste uge,",
       "hvor børnene lavede flot julepynt.",

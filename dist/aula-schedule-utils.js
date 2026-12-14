@@ -123,7 +123,7 @@ export function formatDanishActiveDayLabel(todayIso, activeDayIso) {
 }
 /**
  * Strips Aula teacher/substitute suffixes after "," and expands common Danish
- * timetable abbreviations (e.g. "DAN, Nikolai Mikkelsen" -> "Dansk").
+ * timetable abbreviations (e.g. "DAN, Anders Hansen" -> "Dansk").
  */
 export function cleanDanishLessonSubject(rawSummary) {
     const trimmed = rawSummary.trim();

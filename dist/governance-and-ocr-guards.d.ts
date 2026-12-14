@@ -20,7 +20,7 @@ export declare function isInstitutionalBudgetOrGovernanceNoise(text: string): bo
 export declare function isCanteenMenuPriceNoise(text: string): boolean;
 /** Filters undated optional parent help offers lacking explicit date, deadline, or payment demand. */
 export declare function isUndatedOptionalVolunteerNoise(text: string): boolean;
-/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 743 45345`). */
+/** Filters bare OCR contact/phone lines (e.g. `Direkte tlf. 123 45678`). */
 export declare function isBareContactLine(text: string): boolean;
 /** Strips bare OCR header/chrome lines while preserving lines immediately after labeled location headers. */
 export declare function stripBarePhotoHeaderLines(para: string): string;

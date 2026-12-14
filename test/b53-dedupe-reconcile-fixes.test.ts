@@ -112,12 +112,12 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
 
   it("2. folds compatible prose SMS RSVPs onto adjacent social events without merging distinct topics or children", () => {
     const newsletter = [
-      "Skovbakkeskolen · 2.A",
+      "Bøgeskolen · 2.A",
       "Tirsdag d. 1. december 2026",
       "",
       "Tirsdag d. 15/12 tager 2.A på teatertur til Børneteatret kl. 09:15-12:45. Mødested: Skolegården.",
       "",
-      "Forældrerådet inviterer til julehygge for hele 2.A torsdag d. 17/12 kl. 16:00-18:00 i Multisalen. Tilmelding med antal børn og voksne skal ske senest fredag d. 11/12 på SMS til 28447719.",
+      "Forældrerådet inviterer til julehygge for hele 2.A torsdag d. 17/12 kl. 16:00-18:00 i Multisalen. Tilmelding med antal børn og voksne skal ske senest fredag d. 11/12 på SMS til 20304050.",
     ].join("\n");
 
     const actions = extractHeuristicActions(newsletter, {
@@ -132,7 +132,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
     expect(julehygge).toMatchObject({
       date: "2026-12-17",
       deadline: "2026-12-11",
-      rsvpPhone: "28447719",
+      rsvpPhone: "20304050",
     });
     expect(actions.some((a) => a.type === "svarfrist")).toBe(false);
 
@@ -151,9 +151,9 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
             deadline: "2026-12-14",
             type: "svarfrist",
             title: "Giv besked om samtykke på SMS",
-            rsvp_or_pay: "SMS til 30558112 senest 14/12",
+            rsvp_or_pay: "SMS til 30405060 senest 14/12",
             quote:
-              "Samtykke fra forældrene bekræftes senest 14/12 på SMS til 30558112.",
+              "Samtykke fra forældrene bekræftes senest 14/12 på SMS til 30405060.",
           },
         ],
       }),
@@ -174,8 +174,8 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
         type: "svarfrist",
         date: null,
         deadline: "2026-12-11",
-        rsvpPhone: "28447719",
-        title: "Tilmelding på SMS til 28447719",
+        rsvpPhone: "20304050",
+        title: "Tilmelding på SMS til 20304050",
       }),
     ]);
     expect(multiChild).toHaveLength(2);
@@ -183,9 +183,9 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
 
   it("3. prevents parent '?' question replies from overwriting initial payment posts, boxes, or amounts", () => {
     const thread = [
-      "Hej forældre i 4.C. Til teaterbesøget næste tirsdag bedes alle sende 75 kr. til MobilePay 6104LK inden torsdag d. 6/5.",
+      "Hej forældre i 4.C. Til teaterbesøget næste tirsdag bedes alle sende 75 kr. til MobilePay 5678CD inden torsdag d. 6/5.",
       "",
-      "Kommentar: Jannik: Gælder MobilePay 6104LK for alle i klassen?",
+      "Kommentar: Jannik: Gælder MobilePay 5678CD for alle i klassen?",
     ].join("\n");
 
     const actions = extractHeuristicActions(thread, {
@@ -198,7 +198,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
     expect(actions[0]).toMatchObject({
       type: "betaling",
       amountDkk: 75,
-      mobilePayBox: "6104LK",
+      mobilePayBox: "5678CD",
       deadline: "2027-05-06",
     });
     expect(actions[0]?.title.toLowerCase()).toContain("teaterbesøget");
@@ -209,10 +209,10 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
       type: "betaling",
       date: null,
       deadline: "2027-05-06",
-      mobilePayBox: "6104LK",
+      mobilePayBox: "5678CD",
       amountDkk: 75,
       title: "Betaling til teaterbesøget",
-      quote: "Send 75 kr. til MobilePay 6104LK inden torsdag d. 6/5.",
+      quote: "Send 75 kr. til MobilePay 5678CD inden torsdag d. 6/5.",
     });
     const parentQuestion = makeAction({
       id: "pay-q",
@@ -235,7 +235,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
         buildSmsRsvpHref,
       );
       expect(merged.title).toBe("Betaling til teaterbesøget");
-      expect(merged.mobilePayBox).toBe("6104LK");
+      expect(merged.mobilePayBox).toBe("5678CD");
       expect(merged.amountDkk).toBe(75);
       expect(merged.deadline).toBe("2027-05-06");
     }
@@ -312,7 +312,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
       "Tid, sted og svarfrist",
       "Dato: Lørdag d. 12/12 kl. 13:00-16:00.",
       "Adresse: Bøgevej 14.",
-      "Giv besked på SMS til 21984455 senest søndag d. 6/12.",
+      "Giv besked på SMS til 40506070 senest søndag d. 6/12.",
       "Kærlig hilsen Ida fra 2.A.",
     ].join("\n");
 
@@ -321,7 +321,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
     ]);
     expect(
       extractNonDeadlineEventDates(
-        "Skovbakkeskolen\nDato: 30/11 2026\nSkovtur torsdag d. 10/12.",
+        "Bøgeskolen\nDato: 30/11 2026\nSkovtur torsdag d. 10/12.",
         "2026-11-30",
       ),
     ).toEqual(["2026-12-10"]);
@@ -335,7 +335,7 @@ describe("Build 53 dedupe, prose RSVP folding, payment reply, cancel rescue & he
       type: "foedselsdag",
       date: "2026-12-12",
       deadline: "2026-12-06",
-      rsvpPhone: "21984455",
+      rsvpPhone: "40506070",
     });
 
     // Preserves genuine same-day "I dag" items and bare weekday headers

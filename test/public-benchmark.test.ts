@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXTENDED_MESSAGES_OCR_CORPUS } from "../bench/corpus-extended-messages-ocr.ts";
 import { EXTENDED_UGEPLAN_CORPUS } from "../bench/corpus-extended-ugeplaner.ts";
@@ -12,10 +14,37 @@ const ALLOWED_PHONES = new Set([
   "12345678",
   "20304050",
   "11223344",
+  "22334455",
   "87654321",
   "30405060",
   "40506070",
 ]);
+
+const ALLOWED_MOBILEPAY_BOXES = new Set([
+  "1234AB",
+  "5678CD",
+  "9012EF",
+  "4321XY",
+  "6543GH",
+  "9876XY",
+  "1111AA",
+  "2222BB",
+  "1122AA",
+  "3344BB",
+  "4455AB",
+  "4455CD",
+  "7788EF",
+  "9999ZZ",
+]);
+
+const PKG_ROOT = resolve(import.meta.dirname, "..");
+
+function listTsFiles(dirRel: string): string[] {
+  const dir = join(PKG_ROOT, dirRel);
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => `${dirRel}/${f}`);
+}
 
 const ALL_CASES = [
   ...UGEPLAN_CORPUS,
@@ -54,16 +83,37 @@ describe("skole-parser 100-case public synthetic benchmark", () => {
     );
   });
 
-  it("contains zero real PII patterns (no emails, only synthetic phones)", () => {
+  it("contains zero real PII patterns (synthetic phones & MobilePay boxes only across src, test, and bench)", () => {
     const emailRe = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-    const phoneRe = /\b(\d{8})\b/g;
+    const phoneRe =
+      /(?<![\da-fxA-FX])(\d{2}[ -]?\d{2}[ -]?\d{2}[ -]?\d{2}|\d{3}[ -]\d{5})(?!\d)/g;
+    const boxRe = /\b(\d{4}[A-Z]{2})\b/g;
 
     for (const c of ALL_CASES) {
       expect(emailRe.test(c.input), c.id).toBe(false);
-      for (const m of c.input.matchAll(phoneRe)) {
-        const digits = m[1];
-        if (!digits) continue;
-        expect(ALLOWED_PHONES.has(digits), `${c.id}:${digits}`).toBe(true);
+    }
+
+    for (const rel of [
+      ...listTsFiles("src"),
+      ...listTsFiles("test"),
+      ...listTsFiles("bench"),
+    ]) {
+      const content = readFileSync(join(PKG_ROOT, rel), "utf8").replace(
+        /\+45[\s-]*/g,
+        " ",
+      );
+      for (const m of content.matchAll(phoneRe)) {
+        const digits = (m[1] ?? "").replace(/\D/g, "");
+        if (digits.length !== 8) continue;
+        if (digits.startsWith("202") || digits === "99991231") continue;
+        expect(ALLOWED_PHONES.has(digits), `${rel}:phone:${digits}`).toBe(true);
+      }
+      for (const m of content.matchAll(boxRe)) {
+        const box = m[1];
+        if (!box) continue;
+        expect(ALLOWED_MOBILEPAY_BOXES.has(box), `${rel}:box:${box}`).toBe(
+          true,
+        );
       }
     }
   });

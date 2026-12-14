@@ -17,7 +17,7 @@ const SAMTYKKE_THREAD_BODY = [
   "",
   "Kære forældre",
   "",
-  "Sundhedsplejen i Aabenraa Kommune har ændret praksis i forhold til at indhente samtykke til, at elever må følge Sundhedsplejens generelle tilbud.",
+  "Sundhedsplejen i Nordborg Kommune har ændret praksis i forhold til at indhente samtykke til, at elever må følge Sundhedsplejens generelle tilbud.",
   "",
   "Du kan læse mere om Sundhedsplejens tilbud her: Skolesundhedspleje",
   "",
@@ -64,8 +64,8 @@ const BORNUNGELIV_PDF_OCR = [
   "enten skriftiot p mad eller pr. telefon",
   "Klik her",
   "BornUngeLiv",
-  "Skolegade 1, 6200 Aabenraa",
-  "Tlf. 73 76 76 76",
+  "Skolevej 1, 6200 Nordby",
+  "Tlf. 11 22 33 44",
 ].join("\n");
 
 describe("b58 explicit samtykke request & OCR support boilerplate guards", () => {

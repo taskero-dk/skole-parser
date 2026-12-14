@@ -33,7 +33,7 @@ function stripCommentsForAudit(source: string): string {
     .replace(/(^|\s)\/\/.*$/gm, " ");
 }
 
-describe("Unicode word boundary guard across packages/skole-parser/src", () => {
+describe("Unicode word boundary guard across src", () => {
   it("contains zero ASCII \\b assertions adjacent to Danish letters, in dynamic interpolation, or in regexes", () => {
     const files = collectTsFiles(SRC_DIR);
     expect(files.length).toBeGreaterThan(10);

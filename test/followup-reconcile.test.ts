@@ -61,8 +61,8 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
     const primary = julehyggePrimary();
     const nudge = julehyggeReminder();
     const actionSourceMap = {
-      [primary.id]: "th:170775892",
-      [nudge.id]: "th:170775892",
+      [primary.id]: "th:101",
+      [nudge.id]: "th:101",
     };
 
     expect(isFollowupReminderAction(nudge)).toBe(true);
@@ -100,8 +100,8 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
 
     const merged = dedupeActions([nudge, primary], undefined, {
       actionSourceMap: {
-        [primary.id]: "th:170775892",
-        [nudge.id]: "th:170775892",
+        [primary.id]: "th:101",
+        [nudge.id]: "th:101",
       },
     });
     expect(merged).toHaveLength(1);
@@ -121,7 +121,7 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
       quote: "Påmindelse: Husk at give besked om julehygge onsdag i næste uge.",
     });
     const map1 = {
-      [primary.id]: "th:170775892",
+      [primary.id]: "th:101",
       [postNudge.id]: "post:999",
     };
     const res1 = dedupeActions([primary, postNudge], undefined, {
@@ -136,11 +136,11 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
     });
     const res2 = dedupeActions([primary, genericContextNudge], undefined, {
       actionSourceMap: {
-        [primary.id]: "th:170775892",
+        [primary.id]: "th:101",
         [genericContextNudge.id]: "post:999",
       },
       sourceContextByKey: {
-        "th:170775892": "Juletrivselsarrangement for 2.a",
+        "th:101": "Juletrivselsarrangement for 2.a",
         "post:999": "Julehygge onsdag - husk at svare",
       },
     });
@@ -153,7 +153,7 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
     });
     const res3 = dedupeActions([primary, uniqueSocialNudge], undefined, {
       actionSourceMap: {
-        [primary.id]: "th:170775892",
+        [primary.id]: "th:101",
         [uniqueSocialNudge.id]: "post:888",
       },
     });
@@ -302,7 +302,7 @@ describe("Follow-up reminder reconciliation (Lag 1 + Lag 2 + delta protection)",
       source: "calendar",
       type: "foedselsdag",
       date: "2026-12-09",
-      title: "Klassekammerat Person 27 (6 år) har fødselsdag",
+      title: "Klassekammerat Emil (6 år) har fødselsdag",
     });
     const rsvpNudge = julehyggeReminder({
       id: "lonely-nudge",

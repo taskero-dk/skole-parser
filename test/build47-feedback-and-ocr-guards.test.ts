@@ -238,10 +238,10 @@ describe("Build 47 feedback & OCR guards", () => {
   it("applies v4 Danish OCR repairs without rewriting URLs or normal slash words", () => {
     expect(
       normalizeOcrText(
-        "Husk \\ørnene skal have \\adetøj og svømme\\riller til MobilePay \\Ox 7391PL.",
+        "Husk \\ørnene skal have \\adetøj og svømme\\riller til MobilePay \\Ox 5678CD.",
       ),
     ).toBe(
-      "Husk børnene skal have badetøj og svømmebriller til MobilePay Box 7391PL.",
+      "Husk børnene skal have badetøj og svømmebriller til MobilePay Box 5678CD.",
     );
     expect(
       normalizeOcrText(

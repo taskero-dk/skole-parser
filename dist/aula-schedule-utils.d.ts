@@ -26,7 +26,7 @@ export declare function isWeekendRollover(todayIso: string, showTomorrow: boolea
 export declare function formatDanishActiveDayLabel(todayIso: string, activeDayIso: string): string;
 /**
  * Strips Aula teacher/substitute suffixes after "," and expands common Danish
- * timetable abbreviations (e.g. "DAN, Nikolai Mikkelsen" -> "Dansk").
+ * timetable abbreviations (e.g. "DAN, Anders Hansen" -> "Dansk").
  */
 export declare function cleanDanishLessonSubject(rawSummary: string): string;
 /** Returns true for co-teacher / support overlay subjects (PÆD, Støt, Støtte, TIMA). */

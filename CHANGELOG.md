@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added optional `normalizeOcr` support on `BenchmarkCase` in `bench/types.ts` and `bench/run-bench.ts` so multi-column PDF text-layer cases run through `normalizeOcrText` cleanly.
 
 ### Changed
-- Updated `test/public-benchmark.test.ts` to assert 100 unique zero-PII synthetic cases and stricter regression floors (`98.3%` Precision, `95.1%` Recall, `96.7%` F1, `97.5%` Critical Recall, `100.0%` Noise Rejection across 41 Vitest suites).
+- Updated `test/public-benchmark.test.ts` to assert 100 unique zero-PII synthetic regression cases and regression floors (`>= 95%` Precision, `>= 92%` Recall, `>= 95%` Critical Recall and Noise Rejection; observed `98.3%` P / `95.1%` R / `96.7%` F1 across 44 Vitest suites).
 - Updated `README.md`, `README.da.md`, and `CONTRIBUTING.md` for `v0.3.3` release readiness.
 
 ## [0.3.2] - 2026-12-06

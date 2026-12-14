@@ -71,7 +71,7 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
     const turCases = [
       "Fredag d. 11/12 kl. 10.00 holder skolen julekoncert i kirken.",
       "Tirsdag d. 8/12 kl. 08.15 går klassen luciaoptog på plejehjemmet.",
-      "Onsdag d. 9/12 besøger vi Industrimuseum i Horsens kl. 9.00-13.00.",
+      "Onsdag d. 9/12 besøger vi Lokalmuseet kl. 9.00-13.00.",
       "Torsdag d. 10/12 tager vi toget til naturcenteret kl. 8.30.",
       "Torsdag d. 10/12 tager vi bussen til kunstmuseet kl. 9.00.",
       "Lørdag d. 12/12 kl. 17.00 er der klassefest for 4.b i fælleshuset.",
@@ -95,7 +95,7 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
       heuristicGateScores: [],
       rescueCandidates: [
         {
-          segment: "Onsdag d. 9/12 tager vi toget til naturcenteret i Rye.",
+          segment: "Onsdag d. 9/12 tager vi toget til Naturcenteret.",
           inheritedDate: null,
         },
       ],
@@ -274,15 +274,15 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
     });
 
     const thread2 = [
-      "Betal 200 kr for julefrokost til MobilePay 1482AB senest 5/12.",
+      "Betal 200 kr for julefrokost til MobilePay 1234AB senest 5/12.",
       "",
-      "Opdatering: MobilePay Box er ændret til 9024HB, ny frist er 9/12.",
+      "Opdatering: MobilePay Box er ændret til 5678CD, ny frist er 9/12.",
     ].join("\n");
     const res2 = extractHeuristicActions(thread2, { today: "2026-11-30" });
     expect(res2).toHaveLength(1);
     expect(res2[0]).toMatchObject({
       type: "betaling",
-      mobilePayBox: "9024HB",
+      mobilePayBox: "5678CD",
       deadline: "2026-12-09",
       amountDkk: 200,
     });
@@ -309,7 +309,7 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
     ).toHaveLength(0);
 
     const threadWithMetaAndPacking = [
-      "Torsdag d. 10/12 besøger 2.a Industrimuseum i Horsens kl. 08:30-13:00.",
+      "Torsdag d. 10/12 besøger 2.a Lokalmuseet kl. 08:30-13:00.",
       "",
       "Kommentar: Lærer Mette - 03/12 kl. 14:20: Opdatering vedr. torsdagens museumstur i 2.a!",
       "",
@@ -332,9 +332,9 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
         items: [
           {
             type: "tur",
-            title: "Besøg på Industrimuseum",
+            title: "Besøg på Lokalmuseet",
             quote:
-              "Torsdag d. 10/12 besøger 2.a Industrimuseum i Horsens kl. 08:30-13:00.",
+              "Torsdag d. 10/12 besøger 2.a Lokalmuseet kl. 08:30-13:00.",
             date: "2026-12-10",
           },
           {

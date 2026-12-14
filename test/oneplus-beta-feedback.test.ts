@@ -78,7 +78,7 @@ describe("Beta feedback parser regression fixes", () => {
       }).actions,
     ).toEqual([]);
 
-    const legitimatePayment = "Der indbetales 200 kr. på Box: 2104VQ";
+    const legitimatePayment = "Der indbetales 200 kr. på Box: 1234AB";
     expect(isProceedsToClassFundOnly(legitimatePayment)).toBe(false);
     const payActions = extractHeuristicActions(legitimatePayment, {
       today: TODAY,
@@ -88,7 +88,7 @@ describe("Beta feedback parser regression fixes", () => {
     expect(payActions).toHaveLength(1);
     expect(payActions[0]?.type).toBe("betaling");
     expect(payActions[0]?.amountDkk).toBe(200);
-    expect(payActions[0]?.mobilePayBox).toBe("2104VQ");
+    expect(payActions[0]?.mobilePayBox).toBe("1234AB");
   });
 
   it("suppresses undated attendance-scope meta-prose and daycare cubby reminders while keeping dated cubby requests", () => {

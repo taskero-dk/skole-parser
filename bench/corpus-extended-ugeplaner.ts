@@ -150,7 +150,7 @@ export const EXTENDED_UGEPLAN_CORPUS: BenchmarkCase[] = [
     [
       "Mandag 7/12                                  Torsdag 10/12",
       "08:00 - 13:30 Dansk og geografi.             Klassekasse: Indbetal 120 kr. til MobilePay",
-      "                                             Box 7492MK senest torsdag d. 10/12 til",
+      "                                             Box 5678CD senest torsdag d. 10/12 til",
       "Vi gennemgår tekster om Norden.",
       "                                             juleafslutning.",
       "Tirsdag 8/12",
@@ -165,7 +165,7 @@ export const EXTENDED_UGEPLAN_CORPUS: BenchmarkCase[] = [
       exp("betaling", ["klassekasse"], {
         deadline: "2026-12-10",
         amountDkk: 120,
-        mobilePayBox: "7492MK",
+        mobilePayBox: "5678CD",
       }),
     ],
     { normalizeOcr: true },

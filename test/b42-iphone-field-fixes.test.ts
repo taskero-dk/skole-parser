@@ -20,7 +20,7 @@ const PUBLISHED = "2026-11-28";
 describe("Build 42 iPhone parser fixes", () => {
   it("extracts clean Medbring title, date, and husk type from single-line ALL-CAPS poster OCR", () => {
     const poster =
-      "JULE ELEVRADSDAG PÅ SØGÅRDSKOLEN FORSKELIGT PROGRAM 9 DEC HALLOWEEN UGE? NEJ JULE UGE!! KOM OG VÆR MED Medbring: nissehue, en kop til varm kakao og eventuelt en lille gave på maks 20 kr til pakkeleg";
+      "JULE ELEVRADSDAG PÅ BØGESKOLEN FORSKELIGT PROGRAM 9 DEC HALLOWEEN UGE? NEJ JULE UGE!! KOM OG VÆR MED Medbring: nissehue, en kop til varm kakao og eventuelt en lille gave på maks 20 kr til pakkeleg";
 
     for (const source of ["photo", "post", "prose"] as const) {
       const actions = extractHeuristicActions(poster, {

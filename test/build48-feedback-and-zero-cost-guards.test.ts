@@ -175,7 +175,7 @@ describe("Build 48 beta feedback & zero-cost parser guards", () => {
       source: "post",
     });
     const rsvpSeg =
-      "Vi serverer pølsehorn og boller. Giv meget gerne besked på SMS til 20996304 senest torsdag d. 10/12, og skriv hvis nogen har allergier.";
+      "Vi serverer pølsehorn og boller. Giv meget gerne besked på SMS til 20304050 senest torsdag d. 10/12, og skriv hvis nogen har allergier.";
     const res = applyOnnxGateToActions({
       heuristicActions,
       heuristicGateScores: heuristicActions.map(() => mkScore("opgave", 0.99)),
@@ -193,8 +193,8 @@ describe("Build 48 beta feedback & zero-cost parser guards", () => {
     expect(res.actions[0]?.type).toBe("foedselsdag");
     expect(res.actions[0]?.date).toBe("2026-12-12");
     expect(res.actions[0]?.deadline).toBe("2026-12-10");
-    expect(res.actions[0]?.rsvpPhone).toBe("20996304");
-    expect(res.actions[0]?.smsRsvpHref).toContain("sms:20996304");
+    expect(res.actions[0]?.rsvpPhone).toBe("20304050");
+    expect(res.actions[0]?.smsRsvpHref).toContain("sms:20304050");
   });
 
   it("filters recurring monthly open library notices and strips 'med hjem i tasken' handover prefix (beta feedback)", () => {
