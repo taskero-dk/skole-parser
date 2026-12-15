@@ -333,8 +333,7 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
           {
             type: "tur",
             title: "Besøg på Lokalmuseet",
-            quote:
-              "Torsdag d. 10/12 besøger 2.a Lokalmuseet kl. 08:30-13:00.",
+            quote: "Torsdag d. 10/12 besøger 2.a Lokalmuseet kl. 08:30-13:00.",
             date: "2026-12-10",
           },
           {

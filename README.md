@@ -4,7 +4,7 @@
 
 **Zero-dependency, offline-first Danish school & Aula message parser under the MIT license.**
 
-`skole-parser` extracts dates, deadlines, packing items, schedule changes, and parent tasks from Danish school weekly plans (*ugeplaner*), Aula threads, messages, and OCR-scanned flyers (*skolesedler*) with **0 network calls** and **0 runtime dependencies**. It is used in the free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (GNU AGPLv3) as well as local Home Assistant tools ([aula-local-engine](https://github.com/DKAnord/aula-local-engine) and [aula-smart-ha](https://github.com/DKAnord/aula-smart-ha)).
+`skole-parser` extracts dates, deadlines, packing items, schedule changes, and parent tasks from Danish school weekly plans (*ugeplaner*), Aula threads, messages, and OCR-scanned flyers (*skolesedler*) with **0 network calls** and **0 runtime dependencies**. It powers the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (GNU AGPLv3) as well as self-hosted local smart-home engines (`aula-local-engine` / `aula-smart-ha`), family calendars, and automation tools.
 
 > **Installation note:** `skole-parser` is not yet published on the public npm registry. Install it directly from a [GitHub Release tarball or tag (`v0.3.4`)](#installation--runtime-compatibility-node--18-react-native--hermes-browsers) below.
 
@@ -83,26 +83,30 @@ Exact output from `extractHeuristicActions(...)`:
 
 | Subpath | Purpose | Key Exports |
 | --- | --- | --- |
-| `"skole-parser/core"` | Pure Danish parsing, dates, OCR cleanup, ONNX gate fusion hooks, LLM prompt contracts, deduplication, `.ics` export (0 SFO/UI assumptions) | `extractHeuristicActions`, `normalizeOcrText`, `prepareTextChunks`, `stripTimetableBoilerplate`, `extractStructuredCalendar`, `parseDanishDate`, `groundDate`, `extractOnnxRescueCandidates`, `applyOnnxGateToActions`, `buildTextExtractionPrompt`, `buildCompactExtractionPrompt`, `buildImageExtractionPrompt`, `parseLlmResponse`, `normalizeLlmOutput`, `dedupeActions`, `buildIcsCalendar` |
-| `"skole-parser/aula"` | Optional Aula / daily-prep companion helpers | `shouldFlipToTomorrow`, `deriveTimetableGearFallbacks`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream`, `resolveActionCompletionKind`, `TIMETABLE_GEAR_RULES` |
-| `"skole-parser"` | Full backwards-compatible barrel | Re-exports everything from `./core` and `./aula` (`generateIcs` alias preserved) |
+| `"skole-parser/core"` | Pure Danish parsing, dates, OCR cleanup, ONNX gate adapters, LLM prompt contracts, deduplication, `.ics` export (0 SFO/UI assumptions) | `extractHeuristicActions`, `normalizeOcrText`, `prepareTextChunks`, `stripTimetableBoilerplate`, `extractStructuredCalendar`, `parseDanishDate`, `groundDate`, `applyOnnxGateToActions`, `extractOnnxRescueCandidates`, `buildTextExtractionPrompt`, `buildCompactExtractionPrompt`, `buildImageExtractionPrompt`, `parseLlmResponse`, `normalizeLlmOutput`, `dedupeActions`, `buildIcsCalendar` |
+| `"skole-parser/aula"` | Optional Aula / daily-prep companion helpers | `shouldFlipToTomorrow`, `deriveTimetableGearFallbacks`, `extractUgeplanTimetableLessons`, `resolveDefaultPlanWeek`, `classifyAudienceStream`, `resolveActionCompletionKind`, `reconcileFamilyAulaPlan`, `TIMETABLE_GEAR_RULES` |
+| `"skole-parser"` | Full backwards-compatible barrel | Re-exports everything from `./core` and `./aula`, plus governance/OCR guards (`isHardAnchoredOnnxAction`, `isUsablePhotoOcrText`) and the `generateIcs` alias |
 
 ### Caller-Configurable Companions (`./aula`)
 
 - `shouldFlipToTomorrow({ presenceState, isEveningWindow, checkedOutStates, noisyPresenceStates })` defaults to Danish SFO presence strings (such as `"Tjekket ud"`, `"Hentet"`, and `"Gået"`), and accepts caller-supplied `checkedOutStates` / `noisyPresenceStates` iterables to adapt to any institution or locale without modifying library code.
 - `deriveTimetableGearFallbacks(lessons, existingActions, { gearRules, ... })` defaults to `TIMETABLE_GEAR_RULES` (`idraet`, `svoemning`, `udeskole`, `bibliotek`) and accepts custom `gearRules?: GearRule[]`, theme-week exclusions, cancellations, and excursion overrides.
 
-### 3-Layer Pipeline
+### Internal 3-Stage Pipeline (Mobile Layer 1)
 
-1. **Layer 1 - Deterministic Preprocessing & OCR Cleanup (`pre-layer.ts`, `ocr-clean.ts`, `pdf-layout-normalize.ts`):** Normalizes OCR glitches (`normalizeOcrText`), de-columnizes 2-column PDF text, strips hourly timetable rows and EasyIQ boilerplate (`stripTimetableBoilerplate`), extracts structured calendar lines (`extractStructuredCalendar`), and chunks prose (`<= 2.8 KB`) with FNV-1a hashes (`hashContent`).
-2. **Layer 2 - Heuristic Extractor + Optional Local AI (`heuristic-extractor.ts`, `onnx-gate-candidates.ts`, `prompts.ts`, `llm-json.ts`):** Runs offline heuristics (`extractHeuristicActions`), optionally fused with a local CPU sentence classifier (`applyOnnxGateToActions` / `SkoleGateV7`) or an on-device LLM via `buildTextExtractionPrompt` / `buildCompactExtractionPrompt` / `buildImageExtractionPrompt` with JSON recovery (`parseLlmResponse`).
-3. **Layer 3 - Danish Grounding, Deduplication & Export (`post-layer.ts`, `danish-date.ts`, `date-grounding.ts`, `dedupe.ts`, `reconcile-plan.ts`, `ics.ts`):** Resolves `DD/MM` dates across school-year rollovers (`resolveSchoolYearDate`, `groundDate`), extracts 8-digit RSVP phone links (`smsRsvpHref`), MobilePay boxes (`mobilePayBox`), and DKK amounts (`amountDkk`), merges/deduplicates reminders (`dedupeActions`), and exports RFC 5545 calendars (`buildIcsCalendar`).
+Inside `skole-parser`, parsing runs through three deterministic stages:
+
+1. **Stage 1 - Pre-layer & OCR Cleanup (`pre-layer.ts`, `ocr-clean.ts`, `pdf-layout-normalize.ts`):** Normalizes OCR glitches (`normalizeOcrText`), de-columnizes 2-column PDF text, strips hourly timetable rows and EasyIQ boilerplate (`stripTimetableBoilerplate`), extracts structured calendar lines (`extractStructuredCalendar`), and chunks prose (`<= 2.8 KB`) with FNV-1a hashes (`hashContent`).
+2. **Stage 2 - Extractor & Local AI Hooks (`heuristic-extractor.ts`, `onnx-gate-candidates.ts`, `prompts.ts`, `llm-json.ts`):** Runs offline heuristics (`extractHeuristicActions`), optionally fused with a local CPU sentence classifier (`applyOnnxGateToActions` / `SkoleGateV7`) or an on-device LLM via `buildTextExtractionPrompt` / `buildCompactExtractionPrompt` / `buildImageExtractionPrompt` with JSON recovery (`parseLlmResponse`, `escapeRawControlCharsInJsonStrings`).
+3. **Stage 3 - Post-layer Grounding, Deduplication & Export (`post-layer.ts`, `danish-date.ts`, `date-grounding.ts`, `dedupe.ts`, `reconcile-plan.ts`, `ics.ts`):** Resolves `DD/MM` dates across school-year rollovers (`resolveSchoolYearDate`, `groundDate`), extracts 8-digit RSVP phone links (`smsRsvpHref`), MobilePay boxes (`mobilePayBox`), and DKK amounts (`amountDkk`), merges/deduplicates reminders (`dedupeActions`), and exports RFC 5545 calendars (`buildIcsCalendar`).
+
+> **How this maps to the Taskero mobile app:** In [Taskero](https://github.com/taskero-dk/taskero), the entire `skole-parser` library is **Layer 1**, followed by **Layer 2** (`SkoleGateV7` ONNX / Core ML sentence classifier, active by default on prose, posts, and PDF attachments) and optional **Layer 3** (opt-in on-device LLM, off by default for Aula and weekly-plan sync).
 
 ---
 
 ## Synthetic Regression Benchmark (`npm run bench`)
 
-Run `npm run bench` (source in [`bench/`](bench/)) to check deterministic rule extraction across a **100-case anonymized synthetic regression corpus** spanning EasyIQ (including `0128` udskoling assignments), MinUddannelse, Meebook, Docendo, SystematicMomo, Aula threads, daycare (`dagtilbud`) notes, multi-column PDFs, crumpled OCR flyers (`æ/ø/å` noise), explicit `samtykke`/payment grouping, PE omission vs. cancellation, and noise traps.
+Run `npm run bench` (source in [`bench/`](bench/)) to check **pure deterministic `skole-parser` (without ONNX / `SkoleGateV7`)** across a **100-case anonymized synthetic regression corpus** spanning EasyIQ (including `0128` udskoling assignments), MinUddannelse, Meebook, Docendo, SystematicMomo, Aula threads, daycare (`dagtilbud`) notes, multi-column PDFs, crumpled OCR flyers (`æ/ø/å` noise), explicit `samtykke`/payment grouping, PE omission vs. cancellation, and noise traps.
 
 > **Note on benchmark scope:** `bench/` is an internal **synthetic regression benchmark**, not an independent unseen holdout evaluation. Many cases overlap patterns covered by unit tests in `test/`, so these scores guard against regressions rather than measuring generalization to unseen schools.
 
@@ -114,9 +118,12 @@ Run `npm run bench` (source in [`bench/`](bench/)) to check deterministic rule e
 | adversarial_noise | 16 | 2 | 2 | 2 | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
 | **Overall** | 100 | 122 | 118 | 116 | 2 | 6 | 98.3% | 95.1% | 96.7% | 97.5% | 100.0% |
 
+- **Overall metrics (`evaluatePublicCorpus()`, deterministic `skole-parser` only, no ONNX):** `100` cases, `122` expected actions, `118` predicted actions (`116` TP, `2` FP, `6` FN) - **Precision `98.3%`**, **Recall `95.1%`**, **F1 `96.7%`**, **Critical-Deadline Recall `97.5%` (`79/81`)**, **Noise-Trap Rejection `100.0%` (`20/20`)**, `~3 ms/case`.
 - **Benchmark files (`bench/`):** `bench/types.ts`, `bench/corpus-ugeplaner.ts` (30 baseline weekly-plan cases), `bench/corpus-extended-ugeplaner.ts` (20 extended weekly-plan, PDF, udskoling, PE, and daycare cases), `bench/corpus-messages-ocr.ts` (30 baseline message, OCR slip, and noise cases), `bench/corpus-extended-messages-ocr.ts` (20 extended samtykke, payment, daycare, crumpled OCR, and noise cases), and `bench/run-bench.ts`.
 
 ### Unit & Regression Suite (`test/` - 44 Files)
+
+Key suites (12 representative files shown out of 44 total in `test/`):
 
 | Test File | Scope |
 | --- | --- |
@@ -141,8 +148,8 @@ Deterministic regex and rule engines have a **recall long-tail** on free-form Da
 
 For important deadlines - payments, field-trip permissions, and hard RSVPs - do not rely on heuristics alone:
 
-1. Pair `skole-parser/core` with the optional local CPU classifier (`SkoleGateV7` via `applyOnnxGateToActions`) or a local LLM (`prompts.ts` + `normalizeLlmOutput`).
-2. Present a **human-in-the-loop confirmation step** before saving deadlines or notifications.
+1. Pair `skole-parser/core` with **`SkoleGateV7`** (`applyOnnxGateToActions` + `extractOnnxRescueCandidates`) for precision shielding and recall rescue, and optionally an on-device LLM (`prepareTextChunks` + `prompts.ts` normalized via `normalizeLlmOutput`).
+2. Present a **human-in-the-loop confirmation step** before saving deadlines or notifications (such as Taskero's 2-step slip confirmation modal).
 
 ---
 
@@ -186,12 +193,12 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 ## Open CPU Model Weights (`SkoleGateV7`, MIT)
 
-Alongside the deterministic parser, we publish the weights for a compact **~26.5 MiB Danish CPU sentence classifier (`SkoleGateV7`)** under the **MIT License** on GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
+Alongside the deterministic parser, we publish the pre-trained FP16 weights for our compact **`26.49 MiB` (`27.78 MB`) Danish CPU sentence classifier (`SkoleGateV7`)** under the **MIT License** on GitHub Releases ([`skole-gate-v7`](https://github.com/taskero-dk/skole-parser/releases/tag/skole-gate-v7)):
 
 - **Base Model:** `Maltehb/aelaectra-danish-electra-small-cased` (MIT)
 - **Labels & Thresholds:** `["stoej", "pakke", "opgave", "aendring"]` · `maxLength: 96` · operating thresholds `noiseThreshold: 0.80` / `rescueThreshold: 0.99` (integrates directly with `applyOnnxGateToActions` and `extractOnnxRescueCandidates` in `skole-parser/core`)
 - **Training Data:** 13,019 labeled Danish lines built from public Danish school documents, synthetic examples, and synthetic OCR noise with automated PII and holdout-overlap checks (never trained on users' live Aula data)
-- **Artifacts & SHA-256:** `skole-gate-v7-fp16.onnx` (`27,777,267` bytes, ~15-25 ms/line on desktop CPU via ONNX Runtime, or converted to Core ML on iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239`, bundled with `vocab.txt` and `model_meta.json`
+- **Artifacts, Size & Latency:** `skole-gate-v7-fp16.onnx` (`27,777,267` bytes = `26.49 MiB` / `27.78 MB` FP16; `~15 ms/sentence` warm average, `~115 ms` p50 for an 8-sentence batch on Pixel 8 Pro CPU via ONNX Runtime, or converted to Apple Core ML on iOS) - SHA-256 `3db5377f3caa9bf9ac68717efe2b14feb635b0a167ff8502be23057286cdc239`, bundled with `vocab.txt` and `model_meta.json`
 
 ---
 
@@ -209,7 +216,7 @@ Alongside the deterministic parser, we publish the weights for a compact **~26.5
 
 ## License & Related Projects
 
-- **`skole-parser` & `SkoleGateV7` (MIT):** Released under the [MIT License](LICENSE) and versioned in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
-- **Consumers:** Used by the free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (GNU AGPLv3; iOS App Store live, Android APK, Google Play coming soon) and the MIT Home Assistant projects [aula-local-engine](https://github.com/DKAnord/aula-local-engine) and [aula-smart-ha](https://github.com/DKAnord/aula-smart-ha).
+- **`skole-parser` & `SkoleGateV7` (MIT):** Released under the [MIT License](LICENSE) (no Contributor License Agreement required) and versioned in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **Consumers:** Used by the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (GNU AGPLv3; live on [Apple App Store](https://apps.apple.com/dk/app/taskero/id6840177449), 1-click Android APK at [taskero.dk/beta/apk](https://taskero.dk/beta/apk), Google Play review in progress) as well as self-hosted local smart-home engines (`aula-local-engine` / `aula-smart-ha`), family calendars, and automation pipelines.
 
 *Taskero and `skole-parser` are independent parent tools and are not affiliated with KOMBIT A/S, Aula, or MitID.*
