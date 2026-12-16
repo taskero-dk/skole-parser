@@ -4,6 +4,18 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-12-16
+
+### Added
+- Built-in Danish school holiday calendar (`src/danish-holidays.ts`: `computeGregorianEasterIso`, `getDanishSchoolHolidayName`, `isDanishSchoolHoliday`, `expandIsoDateRange`, `expandCalendarSpanIsoDates`) covering New Year's Day, Maundy Thursday, Good Friday, Easter Sunday/Monday, Ascension Day, Whit Sunday/Monday, Constitution Day (5 June), Christmas Eve, Christmas Day, Boxing Day, and New Year's Eve (excluding abolished Store Bededag).
+- `calendarOffDates` option on `reconcileFamilyAulaPlan` so multi-day holiday and closure spans from Aula calendar and weekly-plan providers suppress routine gear across every day in the break.
+- Multi-day holiday range, weekday-list, and contrast-clause handling in `resolveDayOffDatesForSegment` (e.g. `"Fredag 18/12 sidste skoledag, derefter juleferie fra 21/12 til 3/1"` keeps `18/12` active while suppressing `21/12..3/1`).
+
+### Fixed
+- Suppressed routine weekly-plan and timetable gear reminders (such as gym clothes and library books) as well as passive timetable lessons on Danish public holidays and detected school-break days.
+- Fixed dead-code cancellation check in `skema-suppression.ts` where timetable entries titled `Fridag`, `Ferie`, or `Lukket` were previously skipped before recording the off-day.
+- Prevented holiday farewells (`Rigtig god juleferie!`, `Glædelig jul og god ferie`) and holiday registration notices from triggering false off-day suppression in the preceding school week.
+
 ## [0.3.4] - 2026-12-14
 
 ### Added

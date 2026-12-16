@@ -24,6 +24,10 @@ export {
   TIMETABLE_GEAR_RULES,
 } from "./daily-driver.ts";
 export {
+  getDanishSchoolHolidayName,
+  isDanishSchoolHoliday,
+} from "./danish-holidays.ts";
+export {
   type ReconcileFamilyAulaPlanParams,
   type ReconcileFamilyAulaPlanResult,
   type ReconcileMessageLike,

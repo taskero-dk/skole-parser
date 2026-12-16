@@ -82,11 +82,11 @@ const FOOD_CLOSURE_RE = ubRegExp(
   "gi",
 );
 const HOLIDAY_ADMIN_RE = wordWrap(
-  "ferie-?registrering\\w*|(?:til|inden|før|efter)\\s+(?:jule|vinter|påske|efterårs|sommer)?ferien?",
+  "ferie-?registrering\\w*|(?:til|inden|før|efter)\\s+(?:jule|vinter|påske|efterårs|sommer)?ferien?|(?:rigtig\\s+|en\\s+)?(?:god|dejlig|skøn|glædelig)\\s+(?:jule|vinter|påske|efterårs|sommer)?ferie\\w*|(?:tilmelding|indskrivning|pasning)\\s+(?:til|i|for)\\s+(?:jule|vinter|påske|efterårs|sommer)?ferie\\w*",
   "gi",
 );
 const DAY_OFF_RE = ubRegExp(
-  String.raw`${UB_START}(?:erstatningsfri\w*|fridag\w*|skolefri|pædagogisk\s+dag|ferie\/fri|(?:jule|vinter|påske|efterårs|sommer)ferie${UB_END}|(?:holder|har|er\s+på)\s+ferie${UB_END}|(?:holder|har|får)\s+fri${UB_END}(?!\s*(?:kl\.?|tidlig))|fri\s+hele\s+dagen${UB_END}|(?:er\s+|meldt\s+)syg${UB_END}|lukket${UB_END}(?!\s+for\s+(?:tilmelding|bestilling|indskrivning)))|^\s*(?:ferie|fri|syg)${UB_END}(?!\s*(?:kl\.?|tidlig))`,
+  String.raw`${UB_START}(?:erstatningsfri\w*|fridag\w*|skolefri|pædagogisk\s+dag|ferie\/fri|helligdag\w*|lukkedag\w*|juleaften(?:sdag)?|(?:1\.|2\.|første|anden)\s*juledag|nytårsaften(?:sdag)?|(?:1\.?\s*)?nytårsdag|skærtorsdag|langfredag|(?:2\.|anden)?\s*påskedag|(?:kr\.?|kristi)\s*himmelfart(?:sdag)?|(?:2\.|anden)?\s*pinsedag|grundlovsdag|ingen\s+(?:skole|undervisning)|(?:jule|vinter|påske|efterårs|sommer)ferie${UB_END}|(?:holder|har|er\s+på)\s+ferie${UB_END}|(?:holder|har|får)\s+fri${UB_END}(?!\s*(?:kl\.?|tidlig))|fri\s+hele\s+dagen${UB_END}|(?:er\s+|meldt\s+)syg${UB_END}|lukket${UB_END}(?!\s+for\s+(?:tilmelding|bestilling|indskrivning)))|^\s*(?:ferie|fri|syg)${UB_END}(?!\s*(?:kl\.?|tidlig))`,
   "i",
 );
 const CANCEL_PHRASE_RE = wordWrap(

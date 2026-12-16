@@ -1,8 +1,5 @@
-import {
-  addDaysIso,
-  extractExplicitDates,
-  parseDanishDate,
-} from "./danish-date.ts";
+import { extractExplicitDates, parseDanishDate } from "./danish-date.ts";
+import { isDanishSchoolHoliday } from "./danish-holidays.ts";
 import {
   isRoutineHomeworkExcursionLine,
   stripQuotedTitles,
@@ -25,7 +22,9 @@ import {
   GENERELT_HEADING_RE,
   getMondayOfIsoWeekUtc,
   hasSubstantiveDailyContent,
+  LEADING_HEADING_DATE_RE,
   partitionUgeplanSections,
+  resolveDayOffDatesForSegment,
   resolveScopedIsoWeek,
   type UgeplanSectionInput,
 } from "./ugeplan-week-utils.ts";
@@ -118,12 +117,15 @@ export function collectSkemaTextSignals(
         sink.excursionDates.push({ ...childOpt, date: segDate });
       }
       if (isDayOffText(seg)) {
-        const mon = getMondayOfIsoWeekUtc(targetWeek);
-        const dates = segDate
-          ? [segDate]
-          : mon
-            ? [0, 1, 2, 3, 4].map((d) => addDaysIso(mon, d))
-            : [];
+        const dates = resolveDayOffDatesForSegment({
+          seg,
+          anchorToday: params.anchorToday,
+          weekStartIso: params.weekStartIso,
+          baseIsoWeek: params.baseIsoWeek,
+          targetWeek,
+          allowNextShift: params.allowNextShift,
+          activeDay,
+        });
         for (const date of dates) sink.offDates.push({ ...childOpt, date });
       }
       if (isCancellationText(seg)) {
@@ -170,9 +172,13 @@ export function collectDocSignalsIntoSink<T extends UgeplanDocLike>(
       );
     }
     for (const sec of dailySections) {
-      const headDate = extractExplicitDates(sec.heading, monday)[0];
+      const headDates = extractExplicitDates(sec.heading, monday);
+      const headDate = headDates.length === 1 ? headDates[0] : undefined;
+      const headRest = headDate
+        ? sec.heading.trim().replace(LEADING_HEADING_DATE_RE, "").trim()
+        : "";
       const text = headDate
-        ? `${headDate}\n${sec.body}`
+        ? [headDate, headRest, sec.body].filter(Boolean).join("\n")
         : `${sec.heading}\n${sec.body}`;
       collectSkemaTextSignals(
         {
@@ -190,11 +196,12 @@ export function collectDocSignalsIntoSink<T extends UgeplanDocLike>(
   return byChildWeek;
 }
 
-/** Drops lower-priority ugeplan gear reminders contradicted by higher-priority cancellations. */
+/** Drops lower-priority ugeplan gear reminders contradicted by higher-priority cancellations, holidays, or days off. */
 export function suppressLowerPriorityUgeGear(
   actions: ExtractedAction[],
   actionSourceMap: Record<string, string>,
   todayIso: string,
+  offDates?: Array<{ child?: string; date: string }>,
 ): ExtractedAction[] {
   const todayWeek = getIsoWeekForDate(todayIso) ?? "";
   const highCancels = actions.filter((a) => {
@@ -217,6 +224,14 @@ export function suppressLowerPriorityUgeGear(
       re.test(`${a.title} ${a.quote}`),
     );
     if (!gearRe) return true;
+    if (isDanishSchoolHoliday(a.date)) return false;
+    if (
+      offDates?.some(
+        (o) => o.date === a.date && actionMatchesChild(o.child, a.child),
+      )
+    ) {
+      return false;
+    }
     const aWeek = getIsoWeekForDate(a.date) ?? "";
     return !highCancels.some((c) => {
       if (!actionMatchesChild(c.child, a.child)) return false;
@@ -239,6 +254,7 @@ export function shouldSkipSilentPeDate(params: {
 }): boolean {
   const { child, date, isoWeek, filteredExtracted, sink } = params;
   return (
+    isDanishSchoolHoliday(date) ||
     sink.offDates.some(
       (o) => o.date === date && actionMatchesChild(o.child, child),
     ) ||

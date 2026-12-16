@@ -1,3 +1,4 @@
+import { isDanishSchoolHoliday } from "./danish-holidays.ts";
 import {
   areLessonSlotsDisjoint,
   parseLessonSlotMinutes,
@@ -41,13 +42,28 @@ function isLessonExcursion(l: TimetableLesson): boolean {
   );
 }
 
-/** Returns true when a timetable lesson should be suppressed due to theme week, day off, or overlapping excursion. */
+const EXPLICIT_CANCEL_MARKER_RE = wordWrap("aflyst\\w*|cancelled");
+
+function isLessonMarkedCancelledOnly(
+  lesson: TimetableLesson & { cancelled?: boolean; isCancelled?: boolean },
+): boolean {
+  return (
+    lesson.cancelled === true ||
+    lesson.isCancelled === true ||
+    EXPLICIT_CANCEL_MARKER_RE.test(lesson.subject)
+  );
+}
+
+/** Returns true when a timetable lesson should be suppressed due to holiday, theme week, day off, or overlapping excursion. */
 export function isDateSuppressedForLesson(
   lesson: TimetableLesson,
   lessons: TimetableLesson[],
   existingActions: ExtractedAction[],
   options?: TimetableFallbackOptions,
 ): boolean {
+  if (isDanishSchoolHoliday(lesson.date)) {
+    return true;
+  }
   const lessonIsoWeek = getIsoWeekForDate(lesson.date);
   if (
     lessonIsoWeek &&
@@ -72,7 +88,7 @@ export function isDateSuppressedForLesson(
       (l) =>
         l.date === lesson.date &&
         actionMatchesChild(l.child, lesson.child) &&
-        !isCancelledTimetableLesson(l) &&
+        !isLessonMarkedCancelledOnly(l) &&
         isDayOffText(l.subject),
     )
   ) {

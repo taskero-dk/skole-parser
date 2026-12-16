@@ -57,6 +57,7 @@ export interface ReconcilePresenceLike {
 export interface ReconcileFamilyAulaPlanParams {
   todayIso: string;
   calendarLessons: TimetableLesson[];
+  calendarOffDates?: Array<{ child?: string; date: string }>;
   weekPlanDocs: UgeplanDocLike[];
   extractedActions: ExtractedAction[];
   threads?: ReconcileMessageLike[];
@@ -87,7 +88,7 @@ function collectPlanSignals(params: ReconcileFamilyAulaPlanParams): {
 } {
   const sink: UgeplanSignalSink = {
     themeWeeks: [],
-    offDates: [],
+    offDates: [...(params.calendarOffDates ?? [])],
     excursionDates: [],
     cancelledRules: [],
   };
@@ -255,11 +256,18 @@ export function reconcileFamilyAulaPlan(
   const actionProducedBy: Record<string, string> =
     params.actionProducedBy ?? {};
   const { sink, docsByChildWeek } = collectPlanSignals(params);
+  const allOffDates = [
+    ...sink.offDates,
+    ...params.calendarLessons
+      .filter((l) => isDayOffText(l.subject))
+      .map((l) => ({ ...(l.child ? { child: l.child } : {}), date: l.date })),
+  ];
   const suppressedGearKeys = new Set<string>();
   const filteredExtracted = suppressLowerPriorityUgeGear(
     params.extractedActions,
     actionSourceMap,
     params.todayIso,
+    allOffDates,
   );
   const silentPeAlerts = buildSilentPeAlerts({
     todayIso: params.todayIso,
@@ -281,15 +289,7 @@ export function reconcileFamilyAulaPlan(
     );
   });
   const sharedFallbackOpts = {
-    offDates: [
-      ...sink.offDates,
-      ...params.calendarLessons
-        .filter((l) => isDayOffText(l.subject))
-        .map((l) => ({
-          ...(l.child ? { child: l.child } : {}),
-          date: l.date,
-        })),
-    ],
+    offDates: allOffDates,
     excursionDates: [
       ...sink.excursionDates,
       ...activeFixedLessons
