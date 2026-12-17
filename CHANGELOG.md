@@ -4,6 +4,17 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.7] - 2026-12-17
+
+### Added
+- Timed and dated Danish school theme/special-event day extraction (`src/themeday-and-prep-rules.ts`: `SCHOOL_THEME_DAY_RE`, `hasTimedOrDatedThemeDayCue`, `buildThemeDayTitle`) covering compound school event days (such as `malerdag`, `temadag`, `emnedag`, `projektdag`, `idrætsdag`, `motionsdag`, `skovdag`, `udedag`, `klippedag`, `bagedag`, `teaterdag`, `musikdag`, `læsedag`, `legedag`, `fastelavnsdag`, `båldag`, `svømmedag`, `skøjtedag`, `spildag`, `kunst-dag`, `science-dag`, and more), with concise titles that preserve the theme day and clothing prep.
+- Practical and outdoor clothing prep extraction (`SOFT_CLOTHING_PREP_RE`, `hasAnchoredSoftClothingPrepCue`, `isSoftClothingPrepContinuation`) for soft parent-facing clothing cues (`praktisk tøj`, `gammelt tøj`, `udendørstøj`, `tøj til udendørs ...`, `klædt på efter vejret`, `malertøj`, `arbejdstøj`) when anchored to a concrete date, weekday, or preceding dated event, classified as `"pakket"` in `resolveActionCompletionKind` (`src/skema-rules.ts`).
+- `SkoleGateV7` ONNX hard-anchor protection (`isHardAnchoredThemeDayOrPrep` in `isHardAnchoredOnnxAction`, `src/governance-and-ocr-guards.ts`) so dated school theme days and practical clothing prep remain protected from ONNX noise suppression.
+
+### Fixed
+- Preserved timed/dated theme days and anchored clothing prep through timetable boilerplate stripping (`src/pre-layer.ts`), calendar entry filtering (`src/calendar-noise.ts`), continuation merging (`src/heuristic-segment-flow.ts`), and prose/LLM noise filters (`src/noise-filters.ts`, `src/heuristic-extractor.ts`).
+- Strengthened habitual and standing-rule guards (`src/standing-rule-guard.ts` and `src/themeday-and-prep-rules.ts`) so recurring weekly habits (`hver mandag`, `om fredagen`, `plejer at`, `husk generelt`) and past-tense theme-day recaps do not produce false reminders.
+
 ## [0.3.6] - 2026-12-17
 
 ### Added

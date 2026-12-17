@@ -20,6 +20,7 @@ import {
 } from "./noise-recap-guards.ts";
 import { normalizeSalutationKerning } from "./ocr-danish-repair.ts";
 import { isPureProseTimingSentence } from "./ocr-place-time.ts";
+import { isSoftClothingPrepContinuation } from "./themeday-and-prep-rules.ts";
 import type { ExtractedAction } from "./types.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
@@ -353,6 +354,7 @@ export function mergeBlockContinuations(
     if (
       prev &&
       (isBringContinuation(seg, prev) ||
+        isSoftClothingPrepContinuation(seg, prev) ||
         isDeadlineContinuation(seg, prev) ||
         isProseTimingCont ||
         isBdaySignOff)

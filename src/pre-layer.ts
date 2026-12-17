@@ -5,6 +5,7 @@ import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./noise-filters.ts";
 import { decolumnizePdfLayout } from "./pdf-layout-normalize.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
 import { hasProseEventOrClosureCue } from "./standing-rule-guard.ts";
+import { SCHOOL_THEME_DAY_RE } from "./themeday-and-prep-rules.ts";
 import type { CalendarEntry, PreprocessResult, TextChunk } from "./types.ts";
 import { UB_END, UB_START, ubRegExp } from "./unicode-boundary.ts";
 
@@ -189,6 +190,7 @@ export function stripTimetableBoilerplate(rawText: string): string {
       hasAssignmentHandinCue(trimmed) ||
       isBioExcursionText(trimmed) ||
       hasProseEventOrClosureCue(trimmed) ||
+      SCHOOL_THEME_DAY_RE.test(trimmed) ||
       isBioTimeContinuation
     ) {
       kept.push(line);

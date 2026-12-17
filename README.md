@@ -6,7 +6,7 @@
 
 `skole-parser` extracts dates, deadlines, packing items, schedule changes, and parent tasks from Danish school weekly plans (*ugeplaner*), Aula threads, messages, and OCR-scanned flyers (*skolesedler*) with **0 network calls** and **0 runtime dependencies**. It powers the 100 % free, open-source [Taskero](https://github.com/taskero-dk/taskero) mobile app (GNU AGPLv3) as well as self-hosted local smart-home engines (`aula-local-engine` / `aula-smart-ha`), family calendars, and automation tools.
 
-> **Installation note:** `skole-parser` is not yet published on the public npm registry. Install it directly from a [GitHub Release tarball or tag (`v0.3.6`)](#installation--runtime-compatibility-node--18-react-native--hermes-browsers) below.
+> **Installation note:** `skole-parser` is not yet published on the public npm registry. Install it directly from a [GitHub Release tarball or tag (`v0.3.7`)](#installation--runtime-compatibility-node--18-react-native--hermes-browsers) below.
 
 ---
 
@@ -180,13 +180,13 @@ Release builds commit precompiled ES2022 JavaScript (`dist/*.js`) and TypeScript
 
 1. **GitHub Release Tarball (verify SHA-256 against the release notes):**
    ```bash
-   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.6/skole-parser-0.3.6.tgz
-   sha256sum skole-parser-0.3.6.tgz
-   npm install ./skole-parser-0.3.6.tgz
+   curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.7/skole-parser-0.3.7.tgz
+   sha256sum skole-parser-0.3.7.tgz
+   npm install ./skole-parser-0.3.7.tgz
    ```
-2. **Prebuilt GitHub Tag (`#v0.3.6`):**
+2. **Prebuilt GitHub Tag (`#v0.3.7`):**
    ```bash
-   npm install github:taskero-dk/skole-parser#v0.3.6
+   npm install github:taskero-dk/skole-parser#v0.3.7
    ```
 
 ---

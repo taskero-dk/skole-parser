@@ -5,6 +5,7 @@ import {
   hasProseEventOrClosureCue,
   isStandingPolicyRule,
 } from "./standing-rule-guard.ts";
+import { hasTimedOrDatedThemeDayCue } from "./themeday-and-prep-rules.ts";
 import {
   UB_END,
   UB_START,
@@ -267,7 +268,8 @@ export function isActionableCalendarEntry(
     ACTIONABLE_CALENDAR_RE.test(trimmed) ||
     hasAssignmentHandinCue(trimmed) ||
     isBioExcursionText(trimmed) ||
-    hasProseEventOrClosureCue(trimmed)
+    hasProseEventOrClosureCue(trimmed) ||
+    hasTimedOrDatedThemeDayCue(trimmed, Boolean(options?.dateIso))
   );
 }
 

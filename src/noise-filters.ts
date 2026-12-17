@@ -68,6 +68,7 @@ import {
   isStandingPolicyRule,
   isUnanchoredTripCancellation,
 } from "./standing-rule-guard.ts";
+import { hasThemeDayOrClothingPrepCue } from "./themeday-and-prep-rules.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 export {
@@ -201,11 +202,17 @@ export function isOnnxCandidateNoise(
   );
 }
 
-const hasActionCue = (t: string): boolean =>
-  ACTION_CUE_RE.test(t) || hasAssignmentHandinCue(t) || isBioExcursionText(t);
+const hasActionCue = (t: string, hasInheritedDate = false): boolean =>
+  ACTION_CUE_RE.test(t) ||
+  hasAssignmentHandinCue(t) ||
+  isBioExcursionText(t) ||
+  hasThemeDayOrClothingPrepCue(t, hasInheritedDate);
 
 /** Filters conversational chatter, in-school visitor FYIs, canteen prices, external flyers, and blank forms. */
-export function isNoiseSegment(segment: string): boolean {
+export function isNoiseSegment(
+  segment: string,
+  context?: { hasInheritedDate?: boolean },
+): boolean {
   const trimmed = segment.trim();
   if (trimmed.length < 6 || isStandingPolicyRule(trimmed)) return true;
   if (
@@ -235,7 +242,7 @@ export function isNoiseSegment(segment: string): boolean {
   const cueTarget = isProceedsToClassFundOnly(trimmed)
     ? stripClassFundWords(baseCueTarget)
     : baseCueTarget;
-  const hasCue = hasActionCue(cueTarget);
+  const hasCue = hasActionCue(cueTarget, Boolean(context?.hasInheritedDate));
   if (MENU_DOC_RE.test(trimmed) && !hasCue && !HARD_DEADLINE_RE.test(trimmed))
     return true;
   if (!hasCue) return true;
@@ -303,33 +310,23 @@ export function isLlmNoiseAction(action: {
   ) {
     return true;
   }
-  const hasCue = hasActionCue(cueTarget);
-  if (MENU_DOC_RE.test(text) && !hasCue && !HARD_DEADLINE_RE.test(text))
-    return true;
+  const hasCue = hasActionCue(cueTarget, Boolean(action.date));
   if (
-    LLM_BARE_SUBJECT_RE.test(action.title) &&
     !hasCue &&
-    !HARD_DEADLINE_RE.test(text)
-  )
-    return true;
-  if (
-    (LLM_ROUTINE_LESSON_RE.test(action.title) ||
-      LLM_ROUTINE_LESSON_RE.test(action.quote)) &&
     !HARD_DEADLINE_RE.test(text) &&
-    !hasCue
-  )
+    (MENU_DOC_RE.test(text) ||
+      LLM_BARE_SUBJECT_RE.test(action.title) ||
+      LLM_ROUTINE_LESSON_RE.test(action.title) ||
+      LLM_ROUTINE_LESSON_RE.test(action.quote) ||
+      LLM_ROUTINE_CLASSWORK_RE.test(action.title) ||
+      LLM_ROUTINE_CLASSWORK_RE.test(action.quote))
+  ) {
     return true;
+  }
   if (
     LLM_MUNICIPAL_INFO_RE.test(text) &&
     !HARD_DEADLINE_RE.test(text) &&
     !PAY_GUARD_RE.test(text)
-  )
-    return true;
-  if (
-    (LLM_ROUTINE_CLASSWORK_RE.test(action.title) ||
-      LLM_ROUTINE_CLASSWORK_RE.test(action.quote)) &&
-    !hasCue &&
-    !HARD_DEADLINE_RE.test(text)
   )
     return true;
   if (

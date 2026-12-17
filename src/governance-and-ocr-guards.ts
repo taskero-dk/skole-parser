@@ -16,6 +16,7 @@ import { isPastRecapNoise, stripGiftBudgetCaps } from "./noise-recap-guards.ts";
 import { findTimeExpression, normalizeOcrText } from "./ocr-clean.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
 import { SPECIAL_BRING_DAY_RE } from "./standing-rule-guard.ts";
+import { isHardAnchoredThemeDayOrPrep } from "./themeday-and-prep-rules.ts";
 import type { ExtractedAction } from "./types.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
@@ -321,7 +322,8 @@ export function isHardAnchoredOnnxAction(action: ExtractedAction): boolean {
       !IN_SCHOOL_VISITOR_RE.test(combined) &&
       (SPECIAL_BRING_DAY_RE.test(combined) ||
         DATED_SCHOOL_EVENT_ANCHOR_RE.test(combined) ||
-        hasAssignmentHandinCue(combined)),
+        hasAssignmentHandinCue(combined) ||
+        isHardAnchoredThemeDayOrPrep(combined)),
   );
   return Boolean(
     action.mobilePayBox ||

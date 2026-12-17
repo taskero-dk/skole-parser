@@ -217,7 +217,12 @@ const STANDING_POLICY_RES: RegExp[] = [
   wordWrap(
     "fortsat\\s+i\\s+(?:stuens|klassens|børnehavens|vuggestuens|sfo(?:'?ens)?)\\s+køleskab",
   ),
+  wordWrap(["plejer\\s+at", "husk\\s+generelt"]),
 ];
+
+const WEEKLY_HABITUAL_DAY_RE = wordWrap(
+  "hver\\s+(?:anden\\s+)?(?:man|tirs|ons|tors|fre|lør|søn)dag|om\\s+(?:man|tirs|ons|tors|fre|lør|søn)dagen",
+);
 
 const RECURRING_WEEKDAY_RE = ubRegExp(
   String.raw`${UB_START}(?:(?:(?:den\s+)?(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+|hver\s+(?:anden\s+)?)(?:man|tirs|ons|tors|fre|lør|søn)dag(?:\s+i\s+(?:hver\s+)?(?:måned(?:en)?|mdr\.?))?|(?:(?:(?:hver|denne|næste|naeste)\s+)?måneds|månedens)\s+(?:første|forste|anden|tredje|fjerde|sidste|[1-4]\.)\s+(?:man|tirs|ons|tors|fre|lør|søn)dag)${UB_END}`,
@@ -350,6 +355,12 @@ export function isStandingPolicyRule(text: string): boolean {
         (part) =>
           NEGATED_BRING_VERB_RE.test(part) && CONTRABAND_ITEM_RE.test(part),
       )
+  ) {
+    return true;
+  }
+  if (
+    WEEKLY_HABITUAL_DAY_RE.test(trimmed) &&
+    !SPECIAL_BRING_DAY_RE.test(trimmed)
   ) {
     return true;
   }

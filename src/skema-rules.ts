@@ -3,6 +3,7 @@ import {
   isRoutineHomeworkExcursionLine,
   stripQuotedTitles,
 } from "./excursion-guards.ts";
+import { SOFT_CLOTHING_PREP_RE } from "./themeday-and-prep-rules.ts";
 import type {
   ActionCompletionKind,
   AudienceStream,
@@ -226,11 +227,13 @@ export function resolveActionCompletionKind(
   const text = `${action.title} ${action.quote}`;
   const cancelledOrNegated =
     isCancellationText(text) || INGEN_IDRAET_RE.test(text);
+  const hasPackingCue =
+    PHYSICAL_PACKING_RE.test(text) || SOFT_CLOTHING_PREP_RE.test(text);
   const isSvarfristBagPacking =
     action.type === "svarfrist" &&
     !cancelledOrNegated &&
     !PARENT_ADMIN_CUE_RE.test(text) &&
-    PHYSICAL_PACKING_RE.test(text);
+    hasPackingCue;
 
   if (
     action.type === "betaling" ||
@@ -248,7 +251,7 @@ export function resolveActionCompletionKind(
   if (
     action.type !== "aendring" &&
     !cancelledOrNegated &&
-    (PHYSICAL_PACKING_RE.test(text) || action.source === "timetable")
+    (hasPackingCue || action.source === "timetable")
   ) {
     return "pakket";
   }

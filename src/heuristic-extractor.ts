@@ -220,7 +220,15 @@ export function extractHeuristicActions(
       if (paraSawStandingRule && !isPhoto && !hasConcreteActionAnchor(seg)) {
         continue;
       }
-      if (isNoiseSegment(seg)) continue;
+      if (
+        isNoiseSegment(seg, {
+          hasInheritedDate: Boolean(
+            inheritedDate &&
+              (options.includePast || inheritedDate >= options.today),
+          ),
+        })
+      )
+        continue;
 
       const deadline = extractDeadlineFromText(
         seg,
@@ -355,26 +363,20 @@ export function triageMessageOrPost(params: {
   const combined = `${params.title}\n${params.bodyText}`.trim();
   const isMenu =
     MENU_DOC_RE.test(combined) && !MENU_SHOP_ONLY_RE.test(combined);
-  const bodyActions = extractHeuristicActions(params.bodyText, {
+  const extractOpts: HeuristicOptions = {
     today: params.today,
     child: params.child,
     source: params.source ?? "post",
     weekStartIso: params.weekStartIso,
     subjectHint: params.title,
     publishedDateIso: params.publishedDateIso,
-  });
+  };
+  const bodyActions = extractHeuristicActions(params.bodyText, extractOpts);
   const actions =
     bodyActions.length > 0
       ? bodyActions
       : filterRecapTitleEchoes(
-          extractHeuristicActions(combined, {
-            today: params.today,
-            child: params.child,
-            source: params.source ?? "post",
-            weekStartIso: params.weekStartIso,
-            subjectHint: params.title,
-            publishedDateIso: params.publishedDateIso,
-          }),
+          extractHeuristicActions(combined, extractOpts),
           params.bodyText,
           params.title,
         );

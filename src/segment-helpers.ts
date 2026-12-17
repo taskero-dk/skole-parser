@@ -37,6 +37,7 @@ import {
 } from "./post-layer.ts";
 import { isBioExcursionText } from "./skema-rules.ts";
 import { buildSpecialBringDayTitle } from "./standing-rule-guard.ts";
+import { buildThemeDayTitle } from "./themeday-and-prep-rules.ts";
 import { UB_END, UB_START, ubRegExp, wordWrap } from "./unicode-boundary.ts";
 
 const PLAN_HEADER_WORD_RE = ubRegExp(
@@ -368,7 +369,8 @@ export function buildTitleFromSegment(
   const swapPackItem = extractSubjectSwapPackingItem(segment);
   if (swapPackItem)
     return truncateActionTitle(`Husk ${swapPackItem} (fag byttet rundt)`, 60);
-  const specialDayTitle = buildSpecialBringDayTitle(segment);
+  const specialDayTitle =
+    buildSpecialBringDayTitle(segment) ?? buildThemeDayTitle(segment, type);
   if (specialDayTitle) return truncateActionTitle(specialDayTitle, 60);
   const hintFallback =
     strippedHandover !== segment && usableLines.length === 0
