@@ -2,6 +2,7 @@ import {
   ACTION_CUE_NON_BDAY_RE,
   ACTION_CUE_RE,
   HARD_DEADLINE_RE,
+  hasAssignmentHandinCue,
   MENU_DOC_RE,
   MENU_SHOP_ONLY_RE,
   PHOTO_EVENT_CUE_RE,
@@ -200,6 +201,9 @@ export function isOnnxCandidateNoise(
   );
 }
 
+const hasActionCue = (t: string): boolean =>
+  ACTION_CUE_RE.test(t) || hasAssignmentHandinCue(t) || isBioExcursionText(t);
+
 /** Filters conversational chatter, in-school visitor FYIs, canteen prices, external flyers, and blank forms. */
 export function isNoiseSegment(segment: string): boolean {
   const trimmed = segment.trim();
@@ -231,10 +235,9 @@ export function isNoiseSegment(segment: string): boolean {
   const cueTarget = isProceedsToClassFundOnly(trimmed)
     ? stripClassFundWords(baseCueTarget)
     : baseCueTarget;
-  const hasCue = ACTION_CUE_RE.test(cueTarget) || isBioExcursionText(cueTarget);
-  if (MENU_DOC_RE.test(trimmed) && !hasCue && !HARD_DEADLINE_RE.test(trimmed)) {
+  const hasCue = hasActionCue(cueTarget);
+  if (MENU_DOC_RE.test(trimmed) && !hasCue && !HARD_DEADLINE_RE.test(trimmed))
     return true;
-  }
   if (!hasCue) return true;
   return (
     GUARDED_TYPES_RE.test(trimmed) && !isActionableBirthdaySegment(trimmed)
@@ -252,11 +255,7 @@ export function isExternalFlyerGroups(groups: string[]): boolean {
 /** True when `text` retains a concrete non-fund action or excursion cue after stripping proceeds-only fund mentions. */
 export function hasNonFundActionCue(text: string): boolean {
   const cleaned = stripClassFundWords(text);
-  return (
-    ACTION_CUE_RE.test(cleaned) ||
-    HARD_DEADLINE_RE.test(cleaned) ||
-    isBioExcursionText(cleaned)
-  );
+  return hasActionCue(cleaned) || HARD_DEADLINE_RE.test(cleaned);
 }
 
 /** Rejects LLM-emitted no-action sentinels, routine menus/homework/classwork, bare subjects, visitor FYIs, flyers, and recaps. */
@@ -299,11 +298,12 @@ export function isLlmNoiseAction(action: {
   if (
     LEKTIER_WORD_RE.test(text) &&
     !HARD_DEADLINE_RE.test(unquotedText) &&
-    !PHYSICAL_OR_ADMIN_ACTION_CUE_RE.test(unquotedText)
+    !PHYSICAL_OR_ADMIN_ACTION_CUE_RE.test(unquotedText) &&
+    !hasAssignmentHandinCue(unquotedText)
   ) {
     return true;
   }
-  const hasCue = ACTION_CUE_RE.test(cueTarget) || isBioExcursionText(cueTarget);
+  const hasCue = hasActionCue(cueTarget);
   if (MENU_DOC_RE.test(text) && !hasCue && !HARD_DEADLINE_RE.test(text))
     return true;
   if (

@@ -57,9 +57,34 @@ export const EXTRA_EXCURSION_CUE_SOURCE = [
   ubWrap("(?:i|til)\\s+\\p{L}*kirke(?:n)?\\s+(?:sammen\\s+)?med"),
 ].join("|");
 
+const HANDIN_MODIFIER =
+  "(?:(?:den|det|de|en|et|jeres|deres|vores|sin|sit|sine|alle|skolens|ny|nye|færdig\\w*|skriftlig\\w*|udfyldt\\w*|underskrev\\w*|lånt\\w*)\\s+){0,2}";
+
+const HANDIN_COMPOUND_TAIL =
+  "(?:opgave\\w*|anmeldelse\\w*|rapport\\w*|projekt\\w*|stil(?:en|e|ene)?|lektie\\w*|bog(?:en)?|bøger\\w*|sed(?:del|len|ler\\w*)|hæfte\\w*|mappe\\w*|skema\\w*|erklæring\\w*)";
+
+const HANDIN_STANDALONE_NOUN =
+  "(?:produkt\\w*|fremlæggelse\\w*|præsentation\\w*|samtaleark\\w*|kopiark\\w*|ipad(?:'?en|s|en)?|chromebook\\w*|computer\\w*|tablet\\w*|oplader\\w*)";
+
+export const HANDIN_DELIVERABLE_SOURCE = `(?:\\p{L}*${HANDIN_COMPOUND_TAIL}|${HANDIN_STANDALONE_NOUN})`;
+
 export const ASSIGNMENT_HANDIN_CUE_SOURCE = ubWrap(
-  "aflever(?:e|es|er|ing(?:\\s+af)?)?\\s+(?:(?:den|det|jeres|deres|sin|sine|en|et|ny|nye|færdig\\w*)\\s+){0,2}(?:månedsopgave\\w*|opgave(?:n|r|rne)?|boganmeldelse\\w*|bograpport\\w*|projekt(?:opgave)?\\w*|stil(?:en)?|rapport(?:en)?|produkt(?:et)?|fremlæggelse\\w*)",
+  `aflever(?:e|es|er|ing(?:\\s+af)?)?\\s+${HANDIN_MODIFIER}${HANDIN_DELIVERABLE_SOURCE}`,
 );
+
+const ASSIGNMENT_HANDIN_PASSIVE_SOURCE = `(?:${HANDIN_COMPOUND_TAIL}|${UB_START}${HANDIN_STANDALONE_NOUN})\\s+(?:(?:skal|bedes)\\s+)?afleveres${UB_END}`;
+
+const AFLEVER_FAST_RE = /aflever/i;
+
+export const ASSIGNMENT_HANDIN_CUE_RE = ubRegExp(
+  `${ASSIGNMENT_HANDIN_CUE_SOURCE}|${ASSIGNMENT_HANDIN_PASSIVE_SOURCE}`,
+  "i",
+);
+
+/** Fast-path check for Danish school deliverable hand-in cues (`aflevere`/`afleveres`/`aflevering af <deliverable>`). */
+export function hasAssignmentHandinCue(text: string): boolean {
+  return AFLEVER_FAST_RE.test(text) && ASSIGNMENT_HANDIN_CUE_RE.test(text);
+}
 
 export const PARENT_SIGNUP_CUE_SOURCE = [
   ubWrap("tilmeld(?:e|er)?\\s+(?:sig|jer|dig)"),
@@ -81,7 +106,7 @@ export const ROUTINE_HOMEWORK_RE = wordWrap(
 export const HARD_DEADLINE_RE = ubRegExp(
   `${
     wordWrap(
-      "senest|inden\\s+(?:kl\\.?|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+morgen|weekenden|udgangen|ferien|jul|påske|sommer)|sidste\\s+frist|(?:ny|forlænget|opdateret)\\s+frist|fristen\\s+(?:er|forlæng\\w*)|deadline|afleveres\\s+(?:senest|inden|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag)|månedsopgave\\w*(?=[\\s\\S]{0,60}(?:senest|inden|frist|deadline|aflever|\\d{1,2}[/.]\\d{1,2}))|s\\.?\\s*u(?=\\.|:|$|\\s)|tilmelding|indskrivning|(?:d\\.?\\s*)?\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?\\s+(?:til|på)\\s+(?:tlf\\.?|telefon|sms|mobil)|book(?:e)?\\s+(?:tid\\s+til\\s+)?skole-?hjem|skole-?hjem-?samtale\\w*[\\s\\S]{0,40}(?:book|senest|inden|frist|deadline|tilmeld)|ferie-?registrering",
+      "senest|inden\\s+(?:kl\\.?|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+morgen|weekenden|udgangen|ferien|jul|påske|sommer)|sidste\\s+frist|(?:ny|forlænget|opdateret)\\s+frist|fristen\\s+(?:er|forlæng\\w*)|deadline|afleveres\\s+(?:senest|inden|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag)|månede?sopgave\\w*(?=[\\s\\S]{0,60}(?:senest|inden|frist|deadline|aflever|\\d{1,2}[/.]\\d{1,2}))|s\\.?\\s*u(?=\\.|:|$|\\s)|tilmelding|indskrivning|(?:d\\.?\\s*)?\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?\\s+(?:til|på)\\s+(?:tlf\\.?|telefon|sms|mobil)|book(?:e)?\\s+(?:tid\\s+til\\s+)?skole-?hjem|skole-?hjem-?samtale\\w*[\\s\\S]{0,40}(?:book|senest|inden|frist|deadline|tilmeld)|ferie-?registrering",
     ).source
   }|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}`,
   "i",

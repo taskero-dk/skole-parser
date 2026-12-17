@@ -31,7 +31,7 @@ const DEADLINE_CONT_START_RE = ubRegExp(
   "i",
 );
 const DEADLINE_CONT_TOPIC_RE = wordWrap(
-  "månedsopgave|opgave|tilmelding|seddel|skema|samtaleark|skole-?hjem|samtale|klassekasse|klassegave|betaling|lejrskole|mobilepay|kr\\.?",
+  "\\p{L}*opgave\\w*|tilmelding|seddel|skema|samtaleark|skole-?hjem|samtale|klassekasse|klassegave|betaling|lejrskole|mobilepay|kr\\.?",
 );
 const BRING_CONT_BLOCK_RE = ubRegExp(
   String.raw`${UB_START}(?:klassekasse|betal\w*|indbetal\w*|mobilepay|s\.?\s*u\.?|senest|tilmelding|svar\s+udbedes)${UB_END}|\d+\s*(?:kr\.?|,-|dkk)`,
@@ -271,7 +271,7 @@ const NON_BDAY_SCHOOL_TOPIC_RE = wordWrap([
   "mobilepay",
   "skole-?hjem",
   "ferie-?registrering",
-  "månedsopgave\\w*",
+  "månede?sopgave\\w*",
   "salatbar\\w*",
   "kantine\\w*",
   "skolebod\\w*",

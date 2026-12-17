@@ -1,3 +1,4 @@
+import { hasAssignmentHandinCue } from "./action-cues.ts";
 import { isWithinCalendarHorizon } from "./calendar-noise.ts";
 import { parseDanishDate, resolveSchoolYearDate } from "./danish-date.ts";
 import { ACTION_CUE_RE, HARD_DEADLINE_RE } from "./noise-filters.ts";
@@ -185,6 +186,7 @@ export function stripTimetableBoilerplate(rawText: string): string {
       isBioExcursionText(`${prevTrimmed} ${trimmed}`);
     if (
       ACTION_PRESERVE_RE.test(trimmed) ||
+      hasAssignmentHandinCue(trimmed) ||
       isBioExcursionText(trimmed) ||
       hasProseEventOrClosureCue(trimmed) ||
       isBioTimeContinuation

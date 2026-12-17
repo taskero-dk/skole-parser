@@ -4,6 +4,16 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2026-12-17
+
+### Added
+- Standalone Danish `aflevere` / `afleveres` / `aflevering af` deliverable hand-in extraction (`hasAssignmentHandinCue` in `src/action-cues.ts`), covering active and passive hand-in phrasing across compound school deliverables (assignments, reports, essays, books, permission slips, folders, iPads/Chromebooks, chargers) and `månedesopgave` spelling variants.
+- `SkoleGateV7` ONNX hard-anchor protection in `isHardAnchoredOnnxAction` (`src/governance-and-ocr-guards.ts`) so dated school deliverable hand-ins are immune to ONNX noise suppression.
+
+### Fixed
+- Preserved deliverable hand-in lines through timetable boilerplate stripping (`src/pre-layer.ts`), calendar noise and `"mere info følger"` filters (`src/calendar-noise.ts`), PDF table-heading guards (`src/pdf-table-guards.ts`), and `skema-rules.ts` homework/packing classifiers.
+- Added drop-off and past-tense recap noise guards (`src/noise-filters.ts`, `src/noise-recap-guards.ts`) so child drop-off notices and completed hand-in recaps (e.g. `"alle har afleveret"`, `"tak for at I har afleveret"`) do not produce false tasks.
+
 ## [0.3.5] - 2026-12-16
 
 ### Added

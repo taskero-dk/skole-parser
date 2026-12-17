@@ -1,6 +1,7 @@
 import {
   ACTION_CUE_RE,
   HARD_DEADLINE_RE,
+  hasAssignmentHandinCue,
   MENU_DOC_RE,
   PARENT_SIGNUP_CUE_SOURCE,
 } from "./action-cues.ts";
@@ -311,7 +312,7 @@ const DATED_SCHOOL_EVENT_ANCHOR_RE = ubRegExp(
   "i",
 );
 
-/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, dated school event/sign-up, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
+/** True when a heuristic action has a hard payment, contact, URL, deadline, consent request, dated school event/sign-up, hand-in, special bring-day, or cinema excursion anchor immune to ONNX noise suppression. */
 export function isHardAnchoredOnnxAction(action: ExtractedAction): boolean {
   const combined = `${action.title} ${action.quote}`;
   const hasDatedSchoolAnchor = Boolean(
@@ -319,7 +320,8 @@ export function isHardAnchoredOnnxAction(action: ExtractedAction): boolean {
       !isPastRecapNoise(combined) &&
       !IN_SCHOOL_VISITOR_RE.test(combined) &&
       (SPECIAL_BRING_DAY_RE.test(combined) ||
-        DATED_SCHOOL_EVENT_ANCHOR_RE.test(combined)),
+        DATED_SCHOOL_EVENT_ANCHOR_RE.test(combined) ||
+        hasAssignmentHandinCue(combined)),
   );
   return Boolean(
     action.mobilePayBox ||

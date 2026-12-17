@@ -6,7 +6,7 @@
 
 `skole-parser` udtrækker datoer, frister, husketing, skemaændringer og forældreopgaver fra danske ugeplaner, Aula-tråde, beskeder og OCR-scannede skolesedler - **100 % lokalt** med **0 netværkskald** og **0 runtime-afhængigheder** (`Node >= 18`, React Native / Hermes og browsere). Biblioteket bruges i den gratis open source-mobilapp [Taskero](https://github.com/taskero-dk/taskero) (GNU AGPLv3) samt i selvhostede lokale smart-home-motorer (`aula-local-engine` / `aula-smart-ha`), familiekalendere og lokale automatiseringer.
 
-> **Bemærk om installation:** `skole-parser` er endnu ikke publiceret på npm. Pakken installeres direkte fra [GitHub Release-tarball eller tag (`v0.3.5`)](#installation-node--18-nul-netværk--licens) nedenfor.
+> **Bemærk om installation:** `skole-parser` er endnu ikke publiceret på npm. Pakken installeres direkte fra [GitHub Release-tarball eller tag (`v0.3.6`)](#installation-node--18-nul-netværk--licens) nedenfor.
 
 ---
 
@@ -122,12 +122,12 @@ Release-tags indeholder prækompileret `dist/` (`.js` + `.d.ts`) til `Node >= 18
 
 ```bash
 # 1) Release-tarball (tjek SHA-256 mod release-noterne)
-curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.5/skole-parser-0.3.5.tgz
-sha256sum skole-parser-0.3.5.tgz
-npm install ./skole-parser-0.3.5.tgz
+curl -fsSLO https://github.com/taskero-dk/skole-parser/releases/download/v0.3.6/skole-parser-0.3.6.tgz
+sha256sum skole-parser-0.3.6.tgz
+npm install ./skole-parser-0.3.6.tgz
 
 # 2) Eller direkte via præbygget GitHub-tag
-npm install github:taskero-dk/skole-parser#v0.3.5
+npm install github:taskero-dk/skole-parser#v0.3.6
 ```
 
 - **Nul-netværksgaranti:** Kør `grep -rnE "fetch|XMLHttpRequest|WebSocket|http|node:" src/` og `npm test` (`test/core-aula-ocr-compat.test.ts`) for at verificere 0 netværks- og Node-afhængigheder i `src/`.

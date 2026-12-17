@@ -29,8 +29,8 @@ export const ROUTINE_HOMEWORK_EXCURSION_SKIP_RE = wordWrap([
 ]);
 
 const FORMAL_ASSIGNMENT_OR_BRING_RE = wordWrap([
-  "månedsopgave\\w*",
-  "aflever(?:e|es|ing)?",
+  "månede?sopgave\\w*",
+  "aflever(?:e|es|er|ing)?",
   "boganmeldelse\\w*",
   "fremlæggelse\\w*",
   "medbring\\w*",

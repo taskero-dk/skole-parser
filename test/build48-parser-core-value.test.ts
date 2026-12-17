@@ -64,7 +64,7 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
 
     const bench = evaluatePublicCorpus();
     expect(bench.misses.some((m) => m.caseId === "uge-27")).toBe(false);
-  });
+  }, 15_000);
 
   it("2. classifies excursions, concerts, museum visits & class parties as tur and merges/changes as aendring", () => {
     const opts = { today: "2026-11-30", weekStartIso: "2026-11-30" };

@@ -54,14 +54,14 @@ const RECAP_SUBJ_INV = "(?:vi|de|børnene|eleverne|klassen)";
 const RECAP_ADV =
   "(?:\\s+(?:også|alle|igen(?:\\s+i\\s+år)?|rigtig|så|meget|lidt|bl\\.?a\\.?|helt|bare|næsten|lige|jo|derfor|sammen|i\\s+dag|hele\\s+ugen|i\\s+ugen|denne\\s+uge)){0,3}";
 const RECAP_PARTICIPLE =
-  "(?:hygget|spist|sunget|danset|leget|klippet|klistret|bagt|pyntet|snakket|talt|spillet|fejret|holdt|nydt|smagt|malet|tegnet|bygget|haft|været|lavet|øvet|læst|skrevet|arbejdet|kigget|set|hørt|gået|cyklet|badet|svømmet|løbet|besøgt|afholdt|drukket|taget\\s+imod)";
+  "(?:hygget|spist|sunget|danset|leget|klippet|klistret|bagt|pyntet|snakket|talt|spillet|fejret|holdt|nydt|smagt|malet|tegnet|bygget|haft|været|lavet|øvet|læst|skrevet|arbejdet|kigget|set|hørt|gået|cyklet|badet|svømmet|løbet|besøgt|afholdt|drukket|taget\\s+imod|afleveret)";
 const RECAP_PRETERITE =
-  "(?:hyggede|spiste|sang|dansede|legede|klippede|klistrede|bagte|pyntede|snakkede|spillede|fejrede|holdt|nød|smagte|malede|tegnede|byggede|havde|lavede|øvede|besøgte|afholdt)";
+  "(?:hyggede|spiste|sang|dansede|legede|klippede|klistrede|bagte|pyntede|snakkede|spillede|fejrede|holdt|nød|smagte|malede|tegnede|byggede|havde|lavede|øvede|besøgte|afholdt|afleverede)";
 
 export const PAST_LOOKBACK_RE = ubRegExp(
   [
     ubWrap(
-      "i\\s+går|sidste\\s+(?:uge|måneds?)|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke",
+      "i\\s+går|sidste\\s+(?:uge|måneds?)|for\\s+nogle\\s+uger\\s+siden|i\\s+denne\\s+uge\\s+har\\s+vi|vi\\s+besøgte|vi\\s+har\\s+været|tilbageblik|(?:billeder|fotos|videoer|opslag|minder|hilsner)\\s+fra|(?:tusind(?:\\s+mange)?|mange|af\\s+hjertet)\\s+tak\\s+for|vi\\s+takker\\s+[\\s\\S]{0,30}\\s+for\\s+en\\s+(?:dejlig|god|hyggelig|skøn|fantastisk)|det\\s+har\\s+(?:simpelthen\\s+)?været\\s+en|der\\s+(?:var|blev)\\s+(?:købt|snoldet|hygget|arbejdet|leget|spist|sunget|danset|klippet|klistret|bagt|pyntet|fejret|afholdt|serveret|uddelt|delt\\s+ud)|har\\s+afholdt|har\\s+(?:han|hun)\\s+spist|får\\s+spist|spise\\s+sin\\s+madpakke|kan\\s+lide\\s+resten\\s+af\\s+sin\\s+madpakke|alle\\s+har\\s+afleveret|tak\\s+for(?:\\s+at\\s+(?:i|alle|eleverne|børnene|de))?\\s+(?:har\\s+afleveret|afleverede)",
     ),
     ubWrap(
       "i\\s+(?:mandags|tirsdags|onsdags|torsdags|fredags|lørdags|søndags|morges|formiddags|eftermiddags)",
