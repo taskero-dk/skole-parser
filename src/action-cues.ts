@@ -103,12 +103,18 @@ export const KOMMENTER_DEADLINE_SOURCE = ubWrap(
 export const ROUTINE_HOMEWORK_RE = wordWrap(
   "læsebogen|arbejdsbog\\w*|workbook\\w*|opgavebog\\w*|opgavehæfte\\w*|[\\p{L}]+-?lektie[rn]?|lektie[rn]?\\s+til\\s+(?:ugen|mandag|tirsdag|onsdag|torsdag|fredag)|staveord|kopiark|læsetræning|læses\\s+hjemmefra|laves\\s+(?:hjemme|på\\s+klassen)|læs\\s+(?:side|s\\.?)\\s*\\d+|side\\s+\\d+|s\\.\\s*\\d+(?:\\s*[-–]\\s*\\d+)?",
 );
+export const LOST_AND_FOUND_DEADLINE_SOURCE = [
+  `${UB_START}(?:glemt(?:e)?\\s+(?:tøj|sager|ting)|glemtekass\\w*|garderob\\w*)${UB_END}${SAME_SENT}{0,65}${UB_START}(?:tømm(?:er|es)|rydd(?:er|es)|doner(?:er|es)|smid(?:er|es)\\s+ud|kør(?:er|es)\\s+(?:til|på)\\s+genbrug)${UB_END}`,
+  `${UB_START}(?:vi|sfo(?:'?en)?|skolen|personalet)\\s+(?:tømmer|rydder)\\s+(?:det|dem|stativ\\w*|kass\\w*|hyld\\w*|glemt\\w*)${UB_END}`,
+  `${UB_START}(?:tømmes|ryddes)${UB_END}(?=${SAME_SENT}{0,30}(?:d\\.?\\s*\\d|den\\s+\\d|\\d{1,2}[/.]\\d{1,2}|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+morgen))`,
+].join("|");
+
 export const HARD_DEADLINE_RE = ubRegExp(
   `${
     wordWrap(
       "senest|inden\\s+(?:kl\\.?|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|i\\s+morgen|weekenden|udgangen|ferien|jul|påske|sommer)|sidste\\s+frist|(?:ny|forlænget|opdateret)\\s+frist|fristen\\s+(?:er|forlæng\\w*)|deadline|afleveres\\s+(?:senest|inden|d\\.?|\\d|mandag|tirsdag|onsdag|torsdag|fredag)|månede?sopgave\\w*(?=[\\s\\S]{0,60}(?:senest|inden|frist|deadline|aflever|\\d{1,2}[/.]\\d{1,2}))|s\\.?\\s*u(?=\\.|:|$|\\s)|tilmelding|indskrivning|(?:d\\.?\\s*)?\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?\\s+(?:til|på)\\s+(?:tlf\\.?|telefon|sms|mobil)|book(?:e)?\\s+(?:tid\\s+til\\s+)?skole-?hjem|skole-?hjem-?samtale\\w*[\\s\\S]{0,40}(?:book|senest|inden|frist|deadline|tilmeld)|ferie-?registrering",
     ).source
-  }|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}`,
+  }|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}|${LOST_AND_FOUND_DEADLINE_SOURCE}`,
   "i",
 );
 
@@ -118,7 +124,7 @@ const BASE_ACTION_CUE_RE = ubRegExp(
 );
 
 export const ACTION_CUE_RE = ubRegExp(
-  `${BASE_ACTION_CUE_RE.source}|${OUTAGE_CHANGE_CUE_SOURCE}|${EXTRA_EXCURSION_CUE_SOURCE}|${ASSIGNMENT_HANDIN_CUE_SOURCE}|${PARENT_SIGNUP_CUE_SOURCE}|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}|${EXPLICIT_CONSENT_REQUEST_SOURCE}|${PROSE_EVENT_CUE_SOURCE}|${SPECIAL_BRING_DAY_SOURCE}|${MONTHLY_GENITIVE_BRING_SOURCE}`,
+  `${BASE_ACTION_CUE_RE.source}|${OUTAGE_CHANGE_CUE_SOURCE}|${EXTRA_EXCURSION_CUE_SOURCE}|${ASSIGNMENT_HANDIN_CUE_SOURCE}|${PARENT_SIGNUP_CUE_SOURCE}|${KOMMENTER_DEADLINE_SOURCE}|${RSVP_FOER_DEADLINE_SOURCE}|${LOST_AND_FOUND_DEADLINE_SOURCE}|${EXPLICIT_CONSENT_REQUEST_SOURCE}|${PROSE_EVENT_CUE_SOURCE}|${SPECIAL_BRING_DAY_SOURCE}|${MONTHLY_GENITIVE_BRING_SOURCE}`,
   "i",
 );
 

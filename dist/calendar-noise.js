@@ -36,6 +36,8 @@ const ACTIONABLE_CALENDAR_RE = wordWrap([
     "\\p{L}*gudstjeneste\\w*",
     "(?:i|til)\\s+\\p{L}*kirke(?:n)?",
     "julekoncert\\w*|lucia(?:\\s*optog\\w*)?|slå(?:et|s)\\s+sammen",
+    "aftenåbning\\w*|aftenpasning\\w*|aften-?åben",
+    "glemt(?:e)?\\s+(?:tøj|sager|ting)|glemtekass\\w*|tømning\\s+af\\s+glemt",
     "lukket|pædagogisk\\s+dag|erstatningsfri\\w*|aflyst",
     "ingen\\s+(?:idræt|svømning|gymnastik|udeskole|bibliotek\\w*|mini-?bib\\w*|bio(?:graf\\w*)?)",
     "salatbar",

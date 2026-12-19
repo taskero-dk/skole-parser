@@ -4,6 +4,16 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.8] - 2026-12-19
+
+### Added
+- Lost-and-found emptying deadline extraction (`src/action-cues.ts`, `src/item-classifier.ts`, `src/calendar-noise.ts`) for dated clearing notices (e.g. `"glemt tøj ... vi tømmer det torsdag den 17/12"`).
+- Evening SFO opening notice extraction (e.g. `"14/12: Aftenåbning i SFO"`).
+
+### Fixed
+- Half-day excursion guard (`src/excursion-guards.ts`, `src/skema-suppression.ts`) preserves morning PE (`Idræt`) when an excursion only covers part of the school day, with regression coverage in `test/edge-cases-hardening.test.ts`.
+- Additional minor guards in `src/danish-date.ts`, `src/pre-layer.ts`, and `src/standing-rule-guard.ts`.
+
 ## [0.3.7] - 2026-12-17
 
 ### Added

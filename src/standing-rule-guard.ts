@@ -115,7 +115,7 @@ export const PROSE_EVENT_CUE_SOURCE = [
   SCHOOL_CLOSURE_DAY_SOURCE,
   CAMP_RETURN_CUE_SOURCE,
   CLOSING_EVENT_SOURCE,
-  ubWrap("hyggeaften(?:en)?"),
+  ubWrap("hyggeaften(?:en)?|aftenåbning\\w*|aftenpasning\\w*|aften-?åben"),
 ].join("|");
 
 const PROSE_EVENT_CUE_RE = ubRegExp(PROSE_EVENT_CUE_SOURCE, "i");

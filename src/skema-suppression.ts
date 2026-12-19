@@ -1,6 +1,7 @@
 import { isDanishSchoolHoliday } from "./danish-holidays.ts";
 import {
   areLessonSlotsDisjoint,
+  parseExcursionSlotMinutes,
   parseLessonSlotMinutes,
 } from "./excursion-guards.ts";
 import {
@@ -116,28 +117,31 @@ export function isDateSuppressedForLesson(
       actionMatchesChild(l.child, lesson.child) &&
       isLessonExcursion(l),
   );
-  if (
-    sameDateExcursionLessons.some(
-      (l) =>
-        !areLessonSlotsDisjoint(
-          lessonSlot,
-          parseLessonSlotMinutes(l.note) ?? parseLessonSlotMinutes(l.subject),
-        ),
-    )
-  ) {
-    return true;
-  }
-
-  const hasUnresolvedExistingExcursion = existingActions.some((action) => {
+  const sameDateExcursionActions = existingActions.filter((action) => {
     if (action.date !== lesson.date) return false;
     if (!actionMatchesChild(action.child, lesson.child)) return false;
-    const text = `${action.title} ${action.quote}`;
-    if (action.type !== "tur" && !isExcursionText(text)) return false;
-    const actionSlot =
-      parseLessonSlotMinutes(action.timePlace) ?? parseLessonSlotMinutes(text);
-    return !areLessonSlotsDisjoint(lessonSlot, actionSlot);
+    return (
+      action.type === "tur" ||
+      isExcursionText(`${action.title} ${action.quote}`)
+    );
   });
-  if (hasUnresolvedExistingExcursion) {
+  const sameDateExcursionSlots = [
+    ...sameDateExcursionLessons.map(
+      (l) =>
+        parseExcursionSlotMinutes(l.note) ??
+        parseExcursionSlotMinutes(l.subject),
+    ),
+    ...sameDateExcursionActions.map(
+      (a) =>
+        parseExcursionSlotMinutes(a.timePlace) ??
+        parseExcursionSlotMinutes(`${a.title} ${a.quote}`),
+    ),
+  ];
+  if (
+    sameDateExcursionSlots.some(
+      (slot) => !areLessonSlotsDisjoint(lessonSlot, slot),
+    )
+  ) {
     return true;
   }
 
@@ -146,12 +150,9 @@ export function isDateSuppressedForLesson(
   );
   if (hasExcursionDateBlock) {
     const allDisjointFromLesson =
-      sameDateExcursionLessons.length > 0 &&
-      sameDateExcursionLessons.every((l) =>
-        areLessonSlotsDisjoint(
-          lessonSlot,
-          parseLessonSlotMinutes(l.note) ?? parseLessonSlotMinutes(l.subject),
-        ),
+      sameDateExcursionSlots.length > 0 &&
+      sameDateExcursionSlots.every((slot) =>
+        areLessonSlotsDisjoint(lessonSlot, slot),
       );
     if (!allDisjointFromLesson) return true;
   }

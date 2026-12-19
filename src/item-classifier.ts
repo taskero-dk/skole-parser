@@ -82,6 +82,11 @@ const EXPLICIT_RSVP_DEADLINE_RE = ubRegExp(
   "i",
 );
 const SWAPPED_AROUND_RE = wordWrap("byttet\\s+rundt");
+const LOST_FOUND_EMPTYING_RE = ubRegExp(
+  String.raw`(?:glemt(?:e)?\s+(?:tøj|sager|ting)|glemtekass[\p{L}]*|garderob[\p{L}]*|vi\s+(?:tømmer|rydder))[\s\S]{0,65}${UB_START}(?:tømm(?:er|es)|rydd(?:er|es))${UB_END}`,
+  "i",
+);
+
 const SU_TOKEN_RE = ubRegExp(String.raw`${UB_START}s\.?\s*u(?=\.|:|\s|$)`, "i");
 const INVITE_ONLY_RE = wordWrap(
   "inviterer(?:\\s+til)?|invitation|velkommen\\s+til(?!\\s+at(?![\\p{L}\\d_]))",
@@ -160,6 +165,7 @@ export function classifyItemType(
     /svarfrist|tilmelding|indskrivning|sidste\s+frist|deadline\s+for/i.test(
       text,
     ) ||
+    LOST_FOUND_EMPTYING_RE.test(text) ||
     /(?:d\.?\s*)?\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s+(?:til|på)\s+(?:tlf\.?|telefon|sms|mobil)/i.test(
       text,
     ) ||
