@@ -6,7 +6,11 @@ function compactIso(iso: string): string {
 }
 
 function formatDtstamp(iso?: string): string {
-  const base = iso ?? new Date().toISOString();
+  let base = iso ?? new Date().toISOString();
+  if (/T.*[+-]\d{2}:?\d{2}$/.test(base)) {
+    const ms = Date.parse(base);
+    if (Number.isFinite(ms)) base = new Date(ms).toISOString();
+  }
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2}))?/.exec(base);
   if (!m?.[1] || !m[2] || !m[3]) return "20261126T000000Z";
   const hh = m[4] ?? "00";

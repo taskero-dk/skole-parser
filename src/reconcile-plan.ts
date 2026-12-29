@@ -274,13 +274,14 @@ export function reconcileFamilyAulaPlan(
     calendarLessons: params.calendarLessons,
     docsByChildWeek,
     filteredExtracted,
-    sink,
+    sink: { ...sink, offDates: allOffDates },
     suppressedGearKeys,
     actionSourceMap,
     actionProducedBy,
   });
   const activeFixedLessons = params.calendarLessons.filter((lesson) => {
-    if (isCancelledTimetableLesson(lesson)) return false;
+    if (lesson.date < params.todayIso || isCancelledTimetableLesson(lesson))
+      return false;
     const isoWeek = getIsoWeekForDate(lesson.date);
     if (!isoWeek) return true;
     return !sink.themeWeeks.some(

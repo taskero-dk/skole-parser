@@ -4,6 +4,20 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.9] - 2026-12-29
+
+### Fixed
+- **Shared MobilePay box deadlines (`SP-01`, `src/payment-correction.ts`):** Independent payment deadlines collected into the same MobilePay box remain separate when neither item signals a correction or question reply.
+- **Child-scoped trip packing dates (`SP-02`, `src/payment-correction.ts`):** Inferred packing reminder dates now require a child-compatible `tur` action instead of borrowing a sibling's excursion date.
+- **Fixed timetable date cutoff (`SP-03`, `src/reconcile-plan.ts`):** Past fixed timetable lessons no longer generate stale fallback gear reminders.
+- **Calendar closures in missing-PE alerts (`SP-04`, `src/reconcile-plan.ts`):** Passed the combined `allOffDates` list into the missing-PE alert check so child-scoped closures suppress false alerts.
+- **Adjacent cancelled/active periods (`SP-05`, `src/aula-schedule-utils.ts`):** `consolidateTimetableLessons()` now merges adjacent lessons only when trimmed notes match, preventing a cancelled first period from hiding an active second period.
+- **Photo RSVP merge guard (`SP-06`, `src/dedupe.ts`):** `mergePhotoEventAndRsvp()` checks child compatibility and chronology before folding a reply deadline into a dated event.
+- **Explicit UTC offsets in ICS `DTSTAMP` (`SP-07`, `src/ics.ts`):** Offsets such as `+01:00` or `-03:00` are converted to UTC before appending `Z`.
+
+### CI
+- **Public distribution drift guard (`SP-08`):** The standalone CI template imports all three entry points (`index`, `core`, `aula`) before building and verifies `git diff --exit-code -- dist` after compilation.
+
 ## [0.3.8] - 2026-12-19
 
 ### Added
