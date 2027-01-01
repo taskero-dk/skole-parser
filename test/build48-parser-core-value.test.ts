@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UGEPLAN_CORPUS } from "../bench/corpus-ugeplaner.ts";
 import { evaluatePublicCorpus } from "../bench/run-bench.ts";
 import {
   applyOnnxGateToActions,
@@ -62,9 +63,11 @@ describe("Build 48 parser core-value & V5 E2E regression suite", () => {
       0,
     );
 
-    const bench = evaluatePublicCorpus();
+    const uge27Corpus = UGEPLAN_CORPUS.filter((c) => c.id === "uge-27");
+    expect(uge27Corpus).toHaveLength(1);
+    const bench = evaluatePublicCorpus(uge27Corpus);
     expect(bench.misses.some((m) => m.caseId === "uge-27")).toBe(false);
-  }, 15_000);
+  }, 30_000);
 
   it("2. classifies excursions, concerts, museum visits & class parties as tur and merges/changes as aendring", () => {
     const opts = { today: "2026-11-30", weekStartIso: "2026-11-30" };

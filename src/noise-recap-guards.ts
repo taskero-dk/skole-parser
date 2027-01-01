@@ -94,8 +94,25 @@ const FUTURE_SKAL_BRING_RE = ubRegExp(
   "i",
 );
 
+const PAST_PAY_THANKS_RE = ubRegExp(
+  String.raw`${UB_START}tak\s+for[\s\S]{0,45}indbetaling\w*`,
+  "i",
+);
+const ACTIVE_PAY_BOX_RE = ubRegExp(
+  String.raw`${UB_START}(?:box|boks)\s*[:#-]?\s*\d{4}`,
+  "i",
+);
+const ACTIVE_PAY_VERB_RE = wordWrap("indbetal|betal|overfør");
+
 /** True when text is a past-tense/completed-event recap with no hard future action cue. */
 export function isPastRecapNoise(text: string): boolean {
+  if (
+    PAST_PAY_THANKS_RE.test(text) &&
+    !ACTIVE_PAY_BOX_RE.test(text) &&
+    !HARD_DEADLINE_RE.test(text) &&
+    !ACTIVE_PAY_VERB_RE.test(text)
+  )
+    return true;
   return (
     (PAST_LOOKBACK_RE.test(text) || isPastEventOverstaaetRecap(text)) &&
     !HARD_FUTURE_ACTION_RE.test(text) &&
@@ -353,11 +370,16 @@ const EXPLICIT_PARENT_PAYMENT_RE = ubRegExp(
   "i",
 );
 
+const REPORTED_PROCEEDS_TOTAL_RE =
+  /(?:gav|indbragte|samlede\s+ind|indtjente|overskud\w*\s+(?:blev|var|er|på))\s+(?:ca\.?\s*)?\d[\d.]*(?:,\d{2})?\s*(?:,-|kr\.?|dkk)(?=$|[^\p{L}\d_])/giu;
+
 /** True when `klassekasse`/`indsamling` appears only as café/cake-sale proceeds without an explicit parent payment demand. */
 export function isProceedsToClassFundOnly(text: string): boolean {
   if (!CLASS_FUND_WORD_RE.test(text)) return false;
   if (!PROCEEDS_TO_FUND_RE.test(text)) return false;
-  return !EXPLICIT_PARENT_PAYMENT_RE.test(text);
+  return !EXPLICIT_PARENT_PAYMENT_RE.test(
+    text.replace(REPORTED_PROCEEDS_TOTAL_RE, " "),
+  );
 }
 
 /** Strips `klassekasse*`/`indsamling*` tokens when evaluating non-fund action cues. */

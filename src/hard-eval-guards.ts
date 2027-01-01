@@ -68,6 +68,12 @@ const UNDATED_RSVP_POSTER_TITLE_RE = ubRegExp(
   "i",
 );
 
+const EXTERNAL_CLUB_FREE_TRIAL_RE = wordWrap([
+  "gratis\\s+prøvetræning",
+  "tilmelding\\s+sker\\s+direkte\\s+på\\s+(?:klubbens|foreningens)\\s+hjemmeside",
+]);
+const SCHOOL_PAYMENT_GUARD_RE = wordWrap("mobilepay|klassekasse|indbetal");
+
 /** Masks non-closure adjective uses of `lukket` (e.g. `en lukket plastbøtte`) before closure matching. */
 export function stripNonClosureLukket(text: string): string {
   return text
@@ -95,13 +101,19 @@ export function hasExtraExcursionClassificationCue(text: string): boolean {
   return EXTRA_EXCURSION_RE.test(text);
 }
 
-/** Filters bare email `Emne:` echoes, clock-only pickup echo lines, and undated RSVP poster headings. */
+/** Filters bare email `Emne:` echoes, clock-only pickup echo lines, external club free-trial flyers, and undated RSVP poster headings. */
 export function isExtraHardEvalNoise(
   trimmed: string,
   meta?: { date?: string | null; deadline?: string | null },
 ): boolean {
   if (BARE_EMAIL_SUBJECT_RE.test(trimmed)) return true;
   if (ECHO_PICKUP_BY_TIME_RE.test(trimmed)) return true;
+  if (
+    EXTERNAL_CLUB_FREE_TRIAL_RE.test(trimmed) &&
+    !SCHOOL_PAYMENT_GUARD_RE.test(trimmed)
+  ) {
+    return true;
+  }
   const isUndated = meta ? !meta.date && !meta.deadline : true;
   if (isUndated && UNDATED_RSVP_POSTER_TITLE_RE.test(trimmed)) return true;
   return false;

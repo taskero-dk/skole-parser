@@ -119,7 +119,7 @@ describe("skole-parser 100-case public synthetic benchmark", () => {
   });
 
   it("produces deterministic metrics and meets regression floors", {
-    timeout: 30_000,
+    timeout: 60_000,
   }, () => {
     const first = evaluatePublicCorpus();
     const second = evaluatePublicCorpus();

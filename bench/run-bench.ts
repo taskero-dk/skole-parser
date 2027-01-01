@@ -158,8 +158,8 @@ function finalizeRates(c: RawCounts): Omit<CategoryMetrics, "category"> {
   };
 }
 
-export function evaluatePublicCorpus(): BenchmarkReport {
-  const corpus: BenchmarkCase[] = [
+export function evaluatePublicCorpus(cases?: BenchmarkCase[]): BenchmarkReport {
+  const corpus: BenchmarkCase[] = cases ?? [
     ...UGEPLAN_CORPUS,
     ...EXTENDED_UGEPLAN_CORPUS,
     ...MESSAGES_OCR_CORPUS,

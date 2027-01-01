@@ -4,6 +4,19 @@ All notable changes to `skole-parser` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.10] - 2027-01-01
+
+### Added
+- **ISO-week deadline resolution (`src/danish-date.ts`):** `extractDeadlineFromText()` resolves week-only deadlines (such as `"senest i uge 3"` or `"inden uge 48"`) to the Friday of that ISO week, including Aug–Dec to Jan–Jun school-year rollover.
+- **Optional Layer-1 grounding block in LLM prompts (`src/prompts.ts`):** `buildTextExtractionPrompt()` and `buildCompactExtractionPrompt()` accept an optional `groundingHint` inserted before `TEKST:` so Layer-3 local LLMs can anchor on deterministic dates, deadlines, DKK amounts, and MobilePay boxes without changing default prompt output.
+- **Subset evaluation support (`bench/run-bench.ts`):** `evaluatePublicCorpus(cases?)` accepts an optional slice of benchmark cases for targeted regression tests while defaulting to the full 100-case corpus.
+
+### Fixed
+- **Cake-sale and café proceeds totals (`src/noise-recap-guards.ts`):** `isProceedsToClassFundOnly()` strips reported proceeds totals (`"gav 1.450 kr."`, `"indbragte 800 kr."`) before checking for parent payment demands.
+- **Past-payment thank-you recaps (`src/noise-recap-guards.ts`):** `isPastRecapNoise()` filters `"tak for indbetalingen"` recaps when no active MobilePay box, deadline, or payment imperative is present.
+- **External sports-club free-trial flyers (`src/hard-eval-guards.ts`):** `isExtraHardEvalNoise()` suppresses external club recruitment flyers (`"gratis prøvetræning"`, `"tilmelding sker direkte på klubbens/foreningens hjemmeside"`) unless paired with a school payment cue.
+- **Danish OCR slash-dates and ASCII-folded school terms (`src/ocr-danish-repair.ts`):** Repairs `d. 6/l -> d. 6/1` and ASCII-folded terms (`svoemning`, `idraet`, `toej`, `gummistoevler`, `boernene`, `foraeldre`, `moedes`, `af1ever*`), and guards capture-less `asciiWordRule` patterns against numeric `.replace()` match offsets.
+
 ## [0.3.9] - 2026-12-29
 
 ### Fixed
